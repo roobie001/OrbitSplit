@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #050914;
+  --background: #040712;
   --foreground: #f1f5f9;
   --card: #0a1226;
   --card-elevated: #0f1a36;
@@ -17,9 +17,14 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 4.5rem;
+}
+
 html,
 body {
-  background-color: #050914;
+  background-color: #040712;
   color: #f1f5f9;
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
 }
@@ -32,6 +37,51 @@ body {
     linear-gradient(to right, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}
+
+/* Restrained ambient backdrop for marketing landing page */
+.bg-landing-ambient {
+  background-image:
+    radial-gradient(ellipse 65% 45% at 50% -10%, rgba(59, 130, 246, 0.22), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 82% 14%, rgba(139, 92, 246, 0.16), transparent 68%),
+    radial-gradient(ellipse 40% 30% at 15% 24%, rgba(34, 211, 238, 0.09), transparent 65%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 56px 56px, 56px 56px;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-up-delay-1 {
+  animation: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+
+.animate-fade-up-delay-2 {
+  animation: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-fade-up,
+  .animate-fade-up-delay-1,
+  .animate-fade-up-delay-2 {
+    animation: none;
+  }
 }
 
 .tabular-nums {

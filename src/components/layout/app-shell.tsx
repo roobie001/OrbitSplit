@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowUpRight,
   BookUser,
   Coins,
@@ -27,7 +28,7 @@ import { STELLAR_CONFIG } from "@/lib/stellar/config";
 import { cn, shortenAddress } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/app", label: "Dashboard", icon: LayoutDashboard },
   { href: "/create", label: "Create Distribution", icon: Sparkles },
   { href: "/escrow", label: "Escrow Management", icon: ShieldCheck },
   { href: "/history", label: "Transaction History", icon: History },
@@ -55,6 +56,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     refreshBalances,
     clearError,
   } = useWallet();
+
+  if (pathname === "/") {
+    return <>{children}</>;
+  }
 
   const handleFriendbotFund = async () => {
     if (!address) return;
@@ -85,7 +90,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-[#050914] bg-orbit-grid text-slate-100 flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-68 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-800/80 bg-[#070D1D]/95 backdrop-blur-xl">
-        <div className="flex h-16 items-center gap-3 px-6 border-b border-slate-800/80">
+        <Link
+          href="/"
+          className="flex h-16 items-center gap-3 px-6 border-b border-slate-800/80 hover:bg-slate-900/50 transition-colors"
+          title="Back to OrbitSplit Homepage"
+        >
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 shadow-lg shadow-blue-950/60">
             <Orbit className="h-5 w-5 text-slate-950" />
           </div>
@@ -97,14 +106,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               Stellar Testnet
             </p>
           </div>
-        </div>
+        </Link>
 
         <nav className="flex-1 space-y-1.5 px-3 py-5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
-              item.href === "/"
-                ? pathname === "/"
+              item.href === "/app"
+                ? pathname === "/app"
                 : pathname.startsWith(item.href);
             return (
               <Link
@@ -148,6 +157,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               New Distribution
             </Button>
           </Link>
+          <Link
+            href="/"
+            className="flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Homepage
+          </Link>
         </div>
       </aside>
 
@@ -160,12 +176,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           />
           <div className="relative z-10 w-72 bg-[#070D1D] border-r border-slate-800 p-5 flex flex-col">
             <div className="flex items-center justify-between pb-5 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-2.5"
+              >
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-cyan-400">
                   <Orbit className="h-4 w-4 text-slate-950" />
                 </div>
                 <span className="font-bold text-white">OrbitSplit</span>
-              </div>
+              </Link>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
@@ -178,8 +198,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active =
-                  item.href === "/"
-                    ? pathname === "/"
+                  item.href === "/app"
+                    ? pathname === "/app"
                     : pathname.startsWith(item.href);
                 return (
                   <Link
@@ -216,6 +236,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Menu className="h-5 w-5" />
               </button>
+              <Link
+                href="/"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-800/80 bg-slate-900/50 px-2.5 py-1 text-xs font-medium text-slate-400 hover:text-white hover:border-slate-700 transition-colors"
+              >
+                <ArrowLeft className="h-3 w-3" />
+                Home
+              </Link>
               <div className="hidden sm:flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/70 px-3 py-1 text-xs">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span className="text-slate-300 font-medium">
