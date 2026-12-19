@@ -3,25 +3,25 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-950/50 hover:from-blue-500 hover:to-cyan-400",
+          "bg-blue-600 text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 active:bg-blue-800",
         secondary:
-          "bg-slate-800/90 text-slate-100 border border-slate-700/80 hover:bg-slate-800 hover:border-slate-600",
+          "bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200/80 hover:border-slate-300",
         outline:
-          "border border-slate-700/80 bg-slate-900/50 text-slate-200 hover:bg-slate-800/70 hover:text-white",
-        ghost: "text-slate-300 hover:bg-slate-800/60 hover:text-white",
+          "border border-slate-200 bg-white text-slate-700 shadow-xs hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300",
+        ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
         destructive:
-          "bg-rose-600/90 text-white hover:bg-rose-500 shadow-lg shadow-rose-950/40",
+          "bg-rose-600 text-white shadow-sm shadow-rose-600/20 hover:bg-rose-700",
         success:
-          "bg-emerald-600/90 text-white hover:bg-emerald-500 shadow-lg shadow-emerald-950/40",
+          "bg-emerald-600 text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700",
       },
       size: {
         default: "h-10 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
+        sm: "h-8.5 rounded-lg px-3 text-xs",
         lg: "h-11 rounded-xl px-6 text-sm",
         icon: "h-9 w-9",
       },

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   CheckCircle2,
   ExternalLink,
@@ -12,11 +13,7 @@ import {
 import { useWallet } from "@/components/providers/wallet-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { TransactionRecord } from "@/lib/db/types";
 import { getExplorerTxUrl } from "@/lib/stellar/config";
@@ -145,11 +142,11 @@ export function HistoryView() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Transaction History
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Audit direct bulk payouts and Soroban escrow invocations with live
+          <p className="mt-1 text-sm text-slate-500">
+            Audit direct payouts and Soroban escrow invocations with live
             Horizon verification and Stellar Explorer links.
           </p>
         </div>
@@ -158,6 +155,7 @@ export function HistoryView() {
           size="sm"
           onClick={() => void loadHistory()}
           disabled={loading}
+          className="self-start"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -170,7 +168,7 @@ export function HistoryView() {
         <CardHeader>
           <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
+              <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -179,16 +177,16 @@ export function HistoryView() {
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               {["all", "confirmed", "submitted", "failed"].map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs capitalize cursor-pointer ${
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium capitalize transition-colors cursor-pointer ${
                     statusFilter === st
-                      ? "border-cyan-400 bg-cyan-500/15 text-cyan-200"
-                      : "border-slate-800 text-slate-400 hover:text-white"
+                      ? "border-blue-600 bg-blue-50 text-blue-700"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                   }`}
                 >
                   {st}
@@ -199,8 +197,8 @@ export function HistoryView() {
         </CardHeader>
         <CardContent className="space-y-4">
           {verifyMessage && (
-            <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs text-cyan-200 flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-cyan-400 shrink-0" />
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
               <span>{verifyMessage}</span>
             </div>
           )}
@@ -210,59 +208,62 @@ export function HistoryView() {
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="h-12 rounded-xl bg-slate-800/40 animate-pulse"
+                  className="h-12 rounded-xl bg-slate-100 animate-pulse"
                 />
               ))}
             </div>
           ) : filtered.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-800 p-10 text-center">
-              <History className="h-8 w-8 text-slate-600 mx-auto mb-2" />
-              <p className="text-sm font-medium text-slate-300">
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-10 text-center">
+              <History className="h-8 w-8 text-slate-400 mx-auto mb-2" />
+              <p className="text-sm font-semibold text-slate-800">
                 No transactions match your filter
               </p>
               <p className="mt-1 text-xs text-slate-500">
                 Execute a distribution on Stellar Testnet to populate this
                 audit ledger.
               </p>
+              <Link href="/create" className="inline-block mt-4">
+                <Button size="sm">Create Distribution</Button>
+              </Link>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-800 text-slate-400">
-                    <th className="pb-2.5 font-medium">Distribution</th>
-                    <th className="pb-2.5 font-medium">Date</th>
-                    <th className="pb-2.5 font-medium">Amount</th>
-                    <th className="pb-2.5 font-medium">Recipients</th>
-                    <th className="pb-2.5 font-medium">Payment Mode</th>
-                    <th className="pb-2.5 font-medium">Status</th>
-                    <th className="pb-2.5 font-medium">Tx Hash</th>
-                    <th className="pb-2.5 font-medium text-right">Actions</th>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="pb-2.5 font-semibold">Distribution</th>
+                    <th className="pb-2.5 font-semibold">Date</th>
+                    <th className="pb-2.5 font-semibold">Amount</th>
+                    <th className="pb-2.5 font-semibold">Recipients</th>
+                    <th className="pb-2.5 font-semibold">Payment Mode</th>
+                    <th className="pb-2.5 font-semibold">Status</th>
+                    <th className="pb-2.5 font-semibold">Tx Hash</th>
+                    <th className="pb-2.5 font-semibold text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-slate-100">
                   {filtered.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-slate-900/40">
-                      <td className="py-3 pr-3 font-medium text-slate-100">
+                    <tr key={tx.id} className="hover:bg-slate-50/80">
+                      <td className="py-3 pr-3 font-semibold text-slate-900 whitespace-nowrap">
                         {tx.distributionTitle || "Stellar Transaction"}
                       </td>
-                      <td className="py-3 pr-3 text-slate-400 whitespace-nowrap">
+                      <td className="py-3 pr-3 text-slate-500 whitespace-nowrap">
                         {formatDateTime(tx.createdAt)}
                       </td>
-                      <td className="py-3 pr-3 font-mono tabular-nums text-slate-200">
+                      <td className="py-3 pr-3 font-mono font-semibold tabular-nums text-slate-900 whitespace-nowrap">
                         {tx.totalAmount} {tx.assetCode}
                       </td>
-                      <td className="py-3 pr-3 tabular-nums text-slate-300">
+                      <td className="py-3 pr-3 tabular-nums text-slate-600 whitespace-nowrap">
                         {tx.recipientCount}
                       </td>
-                      <td className="py-3 pr-3">
+                      <td className="py-3 pr-3 whitespace-nowrap">
                         <Badge variant="neutral">
                           {tx.txType === "direct_payment"
                             ? "Direct"
                             : tx.txType.replace("_", " ")}
                         </Badge>
                       </td>
-                      <td className="py-3 pr-3">
+                      <td className="py-3 pr-3 whitespace-nowrap">
                         <Badge
                           variant={
                             tx.status === "confirmed"
@@ -275,7 +276,7 @@ export function HistoryView() {
                           {tx.status}
                         </Badge>
                       </td>
-                      <td className="py-3 pr-3 font-mono text-slate-300">
+                      <td className="py-3 pr-3 font-mono text-slate-600 whitespace-nowrap">
                         {shortenAddress(tx.txHash, 6)}
                       </td>
                       <td className="py-3 text-right whitespace-nowrap space-x-2">
@@ -285,7 +286,7 @@ export function HistoryView() {
                           onClick={() => void handleVerifyOnHorizon(tx)}
                           disabled={verifyingHash === tx.txHash}
                         >
-                          <ShieldCheck className="h-3.5 w-3.5 text-cyan-400" />
+                          <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
                           {verifyingHash === tx.txHash
                             ? "Verifying..."
                             : "Verify"}
@@ -294,7 +295,7 @@ export function HistoryView() {
                           href={getExplorerTxUrl(tx.txHash)}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300"
+                          className="inline-flex items-center gap-1 font-medium text-blue-600 hover:text-blue-700"
                         >
                           Explorer <ExternalLink className="h-3 w-3" />
                         </a>

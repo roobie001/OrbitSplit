@@ -9,6 +9,8 @@ import {
   ArrowRight,
   BookUser,
   CheckCircle2,
+  ClipboardPaste,
+  Clock,
   Coins,
   ExternalLink,
   Info,
@@ -62,6 +64,14 @@ import { shortenAddress } from "@/lib/utils";
 const AI_EXAMPLE_PROMPT =
   "Distribute 5,000 USDC among five contributors. Allocate 30% to the project lead, 25% to the designer, 20% to the backend developer, 15% to the frontend developer and 10% to the tester.";
 
+const EXPIRY_PRESETS = [
+  { label: "5 min (Test)", seconds: 300 },
+  { label: "1 hour", seconds: 3600 },
+  { label: "1 day", seconds: 86400 },
+  { label: "7 days", seconds: 604800 },
+  { label: "30 days", seconds: 2592000 },
+];
+
 function createEmptyRecipient(idx: number): RecipientInput {
   return {
     id: `rec-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
@@ -88,56 +98,41 @@ export function CreateDistributionView() {
   const [creationTab, setCreationTab] = useState<"ai" | "manual">(initialMode);
 
   // Distribution configuration state
-  const [title, setTitle] = useState("Contributor Sprint Payout");
-  const [asset, setAsset] = useState<SupportedAssetCode>("USDC");
+  const [title, setTitle] = useState("Team Sprint Payout");
+  const [asset, setAsset] = useState<SupportedAssetCode>("XLM");
   const [allocationMethod, setAllocationMethod] =
     useState<AllocationMethod>("percentage");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("direct");
-  const [totalAmount, setTotalAmount] = useState("5000");
-  const [escrowDays, setEscrowDays] = useState("7");
+  const [totalAmount, setTotalAmount] = useState("100");
+  const [escrowSeconds, setEscrowSeconds] = useState<number>(604800);
   const [recipients, setRecipients] = useState<RecipientInput[]>([
     {
       id: "rec-1",
-      name: "Project Lead",
+      name: "Recipient 1",
       address: "",
-      percentage: "30",
+      percentage: "60",
       amount: "",
     },
     {
       id: "rec-2",
-      name: "Designer",
+      name: "Recipient 2",
       address: "",
-      percentage: "25",
-      amount: "",
-    },
-    {
-      id: "rec-3",
-      name: "Backend Developer",
-      address: "",
-      percentage: "20",
-      amount: "",
-    },
-    {
-      id: "rec-4",
-      name: "Frontend Developer",
-      address: "",
-      percentage: "15",
-      amount: "",
-    },
-    {
-      id: "rec-5",
-      name: "Tester",
-      address: "",
-      percentage: "10",
+      percentage: "40",
       amount: "",
     },
   ]);
 
-  // Saved address book
+  // Progressive validation state (avoid red banners on untouched form)
+  const [hasInteracted, setHasInteracted] = useState(false);
+
+  // Saved address book & Bulk Paste dialog
   const [savedRecipients, setSavedRecipients] = useState<SavedRecipientRecord[]>(
     []
   );
   const [addressBookOpen, setAddressBookOpen] = useState<string | null>(null);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
+  const [bulkText, setBulkText] = useState("");
+  const [bulkError, setBulkError] = useState<string | null>(null);
 
   // AI assistant state
   const [aiPrompt, setAiPrompt] = useState(AI_EXAMPLE_PROMPT);
@@ -213,6 +208,11 @@ export function CreateDistributionView() {
     ]
   );
 
+  const missingAddressesCount = useMemo(
+    () => recipients.filter((r) => !r.address.trim()).length,
+    [recipients]
+  );
+
   const handleAiParse = async () => {
     setAiLoading(true);
     setAiError(null);
@@ -257,6 +257,22 @@ export function CreateDistributionView() {
     }
   };
 
+  const loadSampleFiveWaySplit = () => {
+    setTitle("Contributor Sprint Payout");
+    setAsset("USDC");
+    setAllocationMethod("percentage");
+    setTotalAmount("5000");
+    setRecipients([
+      { id: "sample-1", name: "Project Lead", address: "", percentage: "30", amount: "" },
+      { id: "sample-2", name: "Designer", address: "", percentage: "25", amount: "" },
+      { id: "sample-3", name: "Backend Developer", address: "", percentage: "20", amount: "" },
+      { id: "sample-4", name: "Frontend Developer", address: "", percentage: "15", amount: "" },
+      { id: "sample-5", name: "Tester", address: "", percentage: "10", amount: "" },
+    ]);
+    setCreationTab("manual");
+    setHasInteracted(false);
+  };
+
   const applyAiResultToBuilder = () => {
     if (!aiParsed) return;
     if (aiParsed.title) setTitle(aiParsed.title);
@@ -280,25 +296,81 @@ export function CreateDistributionView() {
       }))
     );
     setCreationTab("manual");
+    setHasInteracted(false);
   };
 
   const updateRecipient = (id: string, patch: Partial<RecipientInput>) => {
+    setHasInteracted(true);
     setRecipients((prev) =>
       prev.map((r) => (r.id === id ? { ...r, ...patch } : r))
     );
   };
 
   const addRecipient = () => {
+    setHasInteracted(true);
     setRecipients((prev) => [...prev, createEmptyRecipient(prev.length + 1)]);
   };
 
   const removeRecipient = (id: string) => {
+    setHasInteracted(true);
     setRecipients((prev) =>
       prev.length > 1 ? prev.filter((r) => r.id !== id) : prev
     );
   };
 
+  const handleBulkImport = () => {
+    setBulkError(null);
+    const lines = bulkText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    if (lines.length === 0) {
+      setBulkError("Paste at least one line (e.g. Alice, G..., 50).");
+      return;
+    }
+
+    const imported: RecipientInput[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      const parts = lines[i].split(/[,\t;]+/).map((p) => p.trim());
+      let name = `Recipient ${i + 1}`;
+      let addr = "";
+      let val = "";
+
+      if (parts.length === 1) {
+        addr = parts[0];
+      } else if (parts.length === 2) {
+        if (parts[0].startsWith("G") && parts[0].length >= 50) {
+          addr = parts[0];
+          val = parts[1].replace(/%$/, "");
+        } else {
+          name = parts[0];
+          addr = parts[1];
+        }
+      } else {
+        name = parts[0] || name;
+        addr = parts[1] || "";
+        val = (parts[2] || "").replace(/%$/, "");
+      }
+
+      imported.push({
+        id: `bulk-${Date.now()}-${i}`,
+        name,
+        address: addr,
+        percentage: allocationMethod === "percentage" ? val : "",
+        amount: allocationMethod === "fixed" ? val : "",
+      });
+    }
+
+    setRecipients(imported);
+    setHasInteracted(true);
+    setBulkText("");
+    setBulkModalOpen(false);
+  };
+
   const openReview = () => {
+    setHasInteracted(true);
+    if (!plan.valid) return;
     setExplicitApproved(false);
     setExecError(null);
     setPreflightWarnings([]);
@@ -455,16 +527,14 @@ export function CreateDistributionView() {
           distributionId,
         });
       } else {
-        // Escrow Distribution
         if (!STELLAR_CONFIG.escrowContractId) {
           throw new Error(
             "Escrow contract ID is not configured (NEXT_PUBLIC_ESCROW_CONTRACT_ID)."
           );
         }
 
-        const daysNum = Math.max(1, Number(escrowDays) || 7);
         const expiryTimestamp =
-          Math.floor(Date.now() / 1000) + Math.round(daysNum * 86400);
+          Math.floor(Date.now() / 1000) + Math.max(60, escrowSeconds);
 
         setExecStage("Simulating & preparing Soroban escrow transaction...");
         const preparedXdr = await buildCreateEscrowBatchTx({
@@ -500,9 +570,10 @@ export function CreateDistributionView() {
             assetCode: asset,
             totalAmount: plan.totalFormatted,
             recipientCount: plan.recipients.length,
-            status: submission.confirmed && submission.successful
-              ? "confirmed"
-              : "failed",
+            status:
+              submission.confirmed && submission.successful
+                ? "confirmed"
+                : "failed",
             ledger: submission.ledger ?? null,
             verifiedAt:
               submission.confirmed && submission.successful
@@ -580,40 +651,41 @@ export function CreateDistributionView() {
 
   return (
     <div className="space-y-6">
+      {/* Header + Mode Switcher */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Create Distribution
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Parse natural-language instructions with AI or configure recipients
-            manually. Every amount is recalculated deterministically in stroops.
+          <p className="mt-1 text-sm text-slate-500">
+            Describe your payout with AI or configure recipients manually. Every
+            amount is recalculated to 7-decimal precision before you sign.
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900/80 p-1">
+        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 self-start">
           <button
             type="button"
             onClick={() => setCreationTab("ai")}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
               creationTab === "ai"
-                ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow"
-                : "text-slate-400 hover:text-white"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
             AI-Assisted
           </button>
           <button
             type="button"
             onClick={() => setCreationTab("manual")}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
               creationTab === "manual"
-                ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow"
-                : "text-slate-400 hover:text-white"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <Send className="h-3.5 w-3.5" />
+            <Send className="h-3.5 w-3.5 text-blue-600" />
             Manual Builder
           </button>
         </div>
@@ -621,23 +693,22 @@ export function CreateDistributionView() {
 
       {/* AI-Assisted Panel */}
       {creationTab === "ai" && (
-        <Card className="border-cyan-500/25">
+        <Card className="border-indigo-200/80 bg-gradient-to-br from-white via-white to-indigo-50/40">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-cyan-400" />
-                  AI Allocation Parser
+                  <Sparkles className="h-4 w-4 text-indigo-600" />
+                  AI Allocation Assistant
                 </CardTitle>
                 <CardDescription>
-                  Describe your payout in plain English. AI extracts recipients,
-                  percentages, and assets—it never invents addresses or signs
-                  transactions.
+                  Describe recipients, percentages, or fixed amounts in plain
+                  English. AI prepares a draft—you verify addresses and sign.
                 </CardDescription>
               </div>
               {aiConfigured === false && (
                 <Badge variant="warning">
-                  AI_API_KEY not set — Manual mode active
+                  Server AI Key Not Set — Use Sample or Manual
                 </Badge>
               )}
             </div>
@@ -647,8 +718,26 @@ export function CreateDistributionView() {
               value={aiPrompt}
               onChange={(e) => setAiPrompt(e.target.value)}
               placeholder="e.g. Distribute 5,000 USDC among five contributors: 30% to project lead..."
-              rows={4}
+              rows={3}
             />
+
+            {aiConfigured === false && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <code className="font-mono font-semibold">AI_API_KEY</code> is
+                  not configured in <code className="font-mono">.env.local</code>
+                  . You can still load the 5-contributor sample split or use the
+                  Manual Builder directly.
+                </span>
+                <button
+                  type="button"
+                  onClick={loadSampleFiveWaySplit}
+                  className="font-semibold text-amber-950 underline hover:no-underline cursor-pointer"
+                >
+                  Apply 5-way sample to builder →
+                </button>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -675,44 +764,44 @@ export function CreateDistributionView() {
                   size="sm"
                   onClick={() => setAiPrompt(AI_EXAMPLE_PROMPT)}
                 >
-                  Load Example Prompt
+                  Reset Example Prompt
                 </Button>
               </div>
 
               <button
                 type="button"
                 onClick={() => setCreationTab("manual")}
-                className="text-xs text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
               >
-                Skip to Manual Builder →
+                Switch to Manual Builder →
               </button>
             </div>
 
             {aiError && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200 flex items-start gap-2.5">
-                <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
+                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-medium">{aiError}</p>
-                  <p className="mt-1 text-amber-300/80">
-                    You can always configure or edit the exact split in the
-                    Manual Builder below without AI credentials.
+                  <p className="font-semibold">{aiError}</p>
+                  <p className="mt-1 text-amber-800">
+                    Use <strong>Apply 5-way sample</strong> above or configure
+                    recipients directly in the Manual Builder below.
                   </p>
                 </div>
               </div>
             )}
 
             {aiParsed && (
-              <div className="rounded-2xl border border-cyan-500/30 bg-slate-900/80 p-4 space-y-4">
+              <div className="rounded-2xl border border-indigo-200 bg-white p-4 space-y-4 shadow-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h4 className="text-sm font-semibold text-white">
+                    <h4 className="text-sm font-semibold text-slate-900">
                       {aiParsed.title}
                     </h4>
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-500 mt-0.5">
                       {aiParsed.explanation || "Structured allocation extracted."}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="cyan">{aiParsed.asset}</Badge>
                     <Badge variant="default">{aiParsed.allocationMethod}</Badge>
                     {aiParsed.totalAmount && (
@@ -724,9 +813,9 @@ export function CreateDistributionView() {
                 </div>
 
                 {aiParsed.conflicts.length > 0 && (
-                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 space-y-1">
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1">
                     <div className="font-semibold flex items-center gap-1.5">
-                      <AlertCircle className="h-3.5 w-3.5 text-rose-400" />
+                      <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
                       Conflicts Detected
                     </div>
                     {aiParsed.conflicts.map((c, idx) => (
@@ -736,9 +825,9 @@ export function CreateDistributionView() {
                 )}
 
                 {aiParsed.missingInfo.length > 0 && (
-                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200 space-y-1">
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
                     <div className="font-semibold flex items-center gap-1.5">
-                      <Info className="h-3.5 w-3.5 text-amber-400" />
+                      <Info className="h-3.5 w-3.5 text-amber-600" />
                       Missing Information Needed Before Signing
                     </div>
                     {aiParsed.missingInfo.map((m, idx) => (
@@ -748,7 +837,7 @@ export function CreateDistributionView() {
                 )}
 
                 {aiParsed.clarificationQuestions.length > 0 && (
-                  <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-3 text-xs text-blue-200 space-y-1">
+                  <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900 space-y-1">
                     <div className="font-semibold">Clarification Questions</div>
                     {aiParsed.clarificationQuestions.map((q, idx) => (
                       <p key={idx}>• {q}</p>
@@ -768,21 +857,22 @@ export function CreateDistributionView() {
         </Card>
       )}
 
-      {/* Main Builder + Live Deterministic Allocation Summary */}
+      {/* Main Builder + Sticky Summary */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-6">
-          {/* Configuration Card */}
+        <div className="lg:col-span-2 min-w-0 space-y-6">
+          {/* 1. Settings */}
           <Card>
             <CardHeader>
-              <CardTitle>1. Distribution Settings</CardTitle>
+              <CardTitle>1. Payout Configuration</CardTitle>
               <CardDescription>
-                Choose asset, allocation method, and payment execution mode
+                Pick your token, split method, and whether to pay immediately or
+                lock funds in escrow
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                     Distribution Name
                   </label>
                   <Input
@@ -792,19 +882,19 @@ export function CreateDistributionView() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                     Asset (Stellar Testnet)
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    {(["USDC", "XLM"] as SupportedAssetCode[]).map((code) => (
+                    {(["XLM", "USDC"] as SupportedAssetCode[]).map((code) => (
                       <button
                         key={code}
                         type="button"
                         onClick={() => setAsset(code)}
-                        className={`h-10 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                        className={`h-10 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                           asset === code
-                            ? "border-cyan-400 bg-cyan-500/15 text-cyan-200"
-                            : "border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white"
+                            ? "border-blue-600 bg-blue-50 text-blue-700 shadow-2xs"
+                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                         }`}
                       >
                         {code}
@@ -816,17 +906,17 @@ export function CreateDistributionView() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                     Allocation Method
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setAllocationMethod("percentage")}
-                      className={`h-10 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+                      className={`h-10 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                         allocationMethod === "percentage"
-                          ? "border-blue-400 bg-blue-500/20 text-white"
-                          : "border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white"
+                          ? "border-blue-600 bg-blue-50 text-blue-700 shadow-2xs"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                       }`}
                     >
                       Percentage (%)
@@ -834,10 +924,10 @@ export function CreateDistributionView() {
                     <button
                       type="button"
                       onClick={() => setAllocationMethod("fixed")}
-                      className={`h-10 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+                      className={`h-10 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                         allocationMethod === "fixed"
-                          ? "border-blue-400 bg-blue-500/20 text-white"
-                          : "border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white"
+                          ? "border-blue-600 bg-blue-50 text-blue-700 shadow-2xs"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                       }`}
                     >
                       Fixed Amount
@@ -846,7 +936,7 @@ export function CreateDistributionView() {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                     {allocationMethod === "percentage"
                       ? `Total Amount (${asset})`
                       : `Computed Total (${asset})`}
@@ -854,12 +944,15 @@ export function CreateDistributionView() {
                   {allocationMethod === "percentage" ? (
                     <Input
                       value={totalAmount}
-                      onChange={(e) => setTotalAmount(e.target.value)}
-                      placeholder="5000"
+                      onChange={(e) => {
+                        setHasInteracted(true);
+                        setTotalAmount(e.target.value);
+                      }}
+                      placeholder="100"
                       inputMode="decimal"
                     />
                   ) : (
-                    <div className="flex h-10 items-center rounded-lg border border-slate-800 bg-slate-900/70 px-3 text-sm font-mono tabular-nums text-cyan-300">
+                    <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-mono font-semibold tabular-nums text-blue-700">
                       {plan.totalFormatted} {asset}
                     </div>
                   )}
@@ -868,7 +961,7 @@ export function CreateDistributionView() {
 
               {/* Payment Mode Selection */}
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                   Payment Mode
                 </label>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -877,20 +970,19 @@ export function CreateDistributionView() {
                     onClick={() => setPaymentMode("direct")}
                     className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
                       paymentMode === "direct"
-                        ? "border-cyan-400/70 bg-cyan-500/10"
-                        : "border-slate-800 bg-slate-900/50 hover:border-slate-700"
+                        ? "border-blue-600 bg-blue-50/70 shadow-2xs"
+                        : "border-slate-200 bg-white hover:border-slate-300"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-sm font-semibold text-white">
-                        <Send className="h-4 w-4 text-cyan-400" />
-                        Direct Distribution
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                        <Send className="h-4 w-4 text-blue-600" />
+                        Pay Immediately (Direct)
                       </span>
-                      <Badge variant="cyan">Instant</Badge>
+                      <Badge variant="default">Instant</Badge>
                     </div>
-                    <p className="mt-1.5 text-xs text-slate-400">
-                      Single wallet-signed Stellar transaction with up to 100
-                      atomic payment operations.
+                    <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                      Send up to 100 payouts in one instant Stellar transaction.
                     </p>
                   </button>
 
@@ -899,105 +991,111 @@ export function CreateDistributionView() {
                     onClick={() => setPaymentMode("escrow")}
                     className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
                       paymentMode === "escrow"
-                        ? "border-blue-400/70 bg-blue-500/10"
-                        : "border-slate-800 bg-slate-900/50 hover:border-slate-700"
+                        ? "border-indigo-600 bg-indigo-50/70 shadow-2xs"
+                        : "border-slate-200 bg-white hover:border-slate-300"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-sm font-semibold text-white">
-                        <Lock className="h-4 w-4 text-blue-400" />
-                        Escrow Distribution
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                        <Lock className="h-4 w-4 text-indigo-600" />
+                        Hold &amp; Release (Escrow)
                       </span>
-                      <Badge variant="default">Soroban</Badge>
+                      <Badge variant="indigo">Soroban</Badge>
                     </div>
-                    <p className="mt-1.5 text-xs text-slate-400">
-                      Lock funds in Soroban contract, release when ready, allow
-                      claims & expiry refunds.
+                    <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                      Lock funds in Soroban escrow, unlock when ready, and
+                      refund unclaimed balances after expiry.
                     </p>
                   </button>
                 </div>
               </div>
 
               {paymentMode === "escrow" && (
-                <div className="rounded-xl border border-blue-500/20 bg-blue-950/20 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-semibold text-slate-200">
-                      Escrow Claim Expiry Window (Days)
-                    </p>
-                    <p className="text-[11px] text-slate-400">
-                      Unclaimed funds become refundable to the owner after
-                      expiry.
-                    </p>
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-indigo-600" />
+                        Escrow Claim Window
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        Unclaimed funds become refundable to your wallet after
+                        this window expires.
+                      </p>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {["1", "7", "30"].map((d) => (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {EXPIRY_PRESETS.map((preset) => (
                       <button
-                        key={d}
+                        key={preset.seconds}
                         type="button"
-                        onClick={() => setEscrowDays(d)}
-                        className={`rounded-lg border px-2.5 py-1 text-xs cursor-pointer ${
-                          escrowDays === d
-                            ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
-                            : "border-slate-700 text-slate-400"
+                        onClick={() => setEscrowSeconds(preset.seconds)}
+                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                          escrowSeconds === preset.seconds
+                            ? "border-indigo-600 bg-white text-indigo-700 shadow-2xs"
+                            : "border-indigo-200/80 bg-white/60 text-slate-600 hover:bg-white"
                         }`}
                       >
-                        {d}d
+                        {preset.label}
                       </button>
                     ))}
-                    <Input
-                      value={escrowDays}
-                      onChange={(e) => setEscrowDays(e.target.value)}
-                      className="w-20 h-8 text-xs"
-                      inputMode="numeric"
-                    />
                   </div>
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {/* Recipients Editor Card */}
+          {/* 2. Recipients Editor */}
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <CardTitle>
-                  2. Recipients ({recipients.length})
-                </CardTitle>
+                <CardTitle>2. Recipients ({recipients.length})</CardTitle>
                 <CardDescription>
-                  Enter valid Stellar Testnet public keys (G...) and amounts or
-                  percentages
+                  Enter Stellar public keys (G...) or paste a CSV list
                 </CardDescription>
               </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={addRecipient}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add Recipient
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setBulkModalOpen(true)}
+                >
+                  <ClipboardPaste className="h-3.5 w-3.5" />
+                  Paste CSV
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={addRecipient}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Recipient
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
               {recipients.map((rec, idx) => {
                 const computed = plan.recipients[idx];
-                const recErrors = plan.errors.filter(
-                  (e) => e.recipientId === rec.id
-                );
+                const recErrors = hasInteracted
+                  ? plan.errors.filter((e) => e.recipientId === rec.id)
+                  : [];
 
                 return (
                   <div
                     key={rec.id}
-                    className={`rounded-xl border p-3.5 space-y-3 ${
+                    className={`rounded-xl border p-3.5 sm:p-4 space-y-3 transition-colors ${
                       recErrors.length > 0
-                        ? "border-rose-500/40 bg-rose-950/10"
-                        : "border-slate-800 bg-slate-900/40"
+                        ? "border-rose-300 bg-rose-50/40"
+                        : "border-slate-200 bg-slate-50/60"
                     }`}
                   >
-                    <div className="grid gap-3 sm:grid-cols-12 items-start">
-                      <div className="sm:col-span-3">
-                        <label className="mb-1 block text-[11px] text-slate-400">
-                          Name / Role
+                    {/* Row 1: Name + Amount/Share + Delete */}
+                    <div className="grid gap-3 grid-cols-12 items-end">
+                      <div className="col-span-12 sm:col-span-6">
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                          Recipient Name / Role
                         </label>
                         <Input
                           value={rec.name}
@@ -1008,63 +1106,8 @@ export function CreateDistributionView() {
                         />
                       </div>
 
-                      <div className="sm:col-span-6">
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="text-[11px] text-slate-400">
-                            Stellar Wallet Address (G...)
-                          </label>
-                          {savedRecipients.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setAddressBookOpen(
-                                  addressBookOpen === rec.id ? null : rec.id
-                                )
-                              }
-                              className="inline-flex items-center gap-1 text-[11px] text-cyan-400 hover:text-cyan-300 cursor-pointer"
-                            >
-                              <BookUser className="h-3 w-3" />
-                              Pick Saved
-                            </button>
-                          )}
-                        </div>
-                        <Input
-                          value={rec.address}
-                          onChange={(e) =>
-                            updateRecipient(rec.id, { address: e.target.value })
-                          }
-                          placeholder="G..."
-                          className="font-mono text-xs"
-                        />
-                        {addressBookOpen === rec.id && (
-                          <div className="mt-1.5 rounded-lg border border-slate-700 bg-slate-950 p-1.5 space-y-1 max-h-36 overflow-y-auto">
-                            {savedRecipients.map((saved) => (
-                              <button
-                                key={saved.id}
-                                type="button"
-                                onClick={() => {
-                                  updateRecipient(rec.id, {
-                                    name: rec.name || saved.name,
-                                    address: saved.walletAddress,
-                                  });
-                                  setAddressBookOpen(null);
-                                }}
-                                className="w-full flex items-center justify-between rounded-md px-2 py-1 text-left text-xs hover:bg-slate-800 cursor-pointer"
-                              >
-                                <span className="text-slate-200">
-                                  {saved.name}
-                                </span>
-                                <span className="font-mono text-slate-400">
-                                  {shortenAddress(saved.walletAddress, 5)}
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="mb-1 block text-[11px] text-slate-400">
+                      <div className="col-span-9 sm:col-span-4">
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">
                           {allocationMethod === "percentage"
                             ? "Share (%)"
                             : `Amount (${asset})`}
@@ -1088,37 +1131,94 @@ export function CreateDistributionView() {
                                 amount: e.target.value,
                               })
                             }
-                            placeholder="1000"
+                            placeholder="100"
                             inputMode="decimal"
                           />
                         )}
                       </div>
 
-                      <div className="sm:col-span-1 flex sm:justify-end pt-5">
+                      <div className="col-span-3 sm:col-span-2 flex justify-end">
                         <button
                           type="button"
                           onClick={() => removeRecipient(rec.id)}
                           disabled={recipients.length <= 1}
-                          className="rounded-lg p-2 text-slate-500 hover:bg-slate-800 hover:text-rose-400 disabled:opacity-30 cursor-pointer"
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-35 cursor-pointer"
                           title="Remove recipient"
+                          aria-label={`Remove ${rec.name || `Recipient ${idx + 1}`}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1 border-t border-slate-800/70">
-                      <span className="text-slate-400">
-                        Deterministic Payout:{" "}
-                        <strong className="font-mono tabular-nums text-cyan-300">
+                    {/* Row 2: Full-width Stellar Address + Saved Picker */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-[11px] font-medium text-slate-600">
+                          Stellar Wallet Address (G...)
+                        </label>
+                        {savedRecipients.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAddressBookOpen(
+                                addressBookOpen === rec.id ? null : rec.id
+                              )
+                            }
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                          >
+                            <BookUser className="h-3 w-3" />
+                            Pick from Address Book
+                          </button>
+                        )}
+                      </div>
+                      <Input
+                        value={rec.address}
+                        onChange={(e) =>
+                          updateRecipient(rec.id, { address: e.target.value })
+                        }
+                        placeholder="G... (56-character Stellar public key)"
+                        className="font-mono text-xs"
+                      />
+                      {addressBookOpen === rec.id && (
+                        <div className="mt-1.5 rounded-xl border border-slate-200 bg-white p-1.5 space-y-1 max-h-40 overflow-y-auto shadow-md">
+                          {savedRecipients.map((saved) => (
+                            <button
+                              key={saved.id}
+                              type="button"
+                              onClick={() => {
+                                updateRecipient(rec.id, {
+                                  name: rec.name || saved.name,
+                                  address: saved.walletAddress,
+                                });
+                                setAddressBookOpen(null);
+                              }}
+                              className="w-full flex items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-slate-100 cursor-pointer"
+                            >
+                              <span className="font-medium text-slate-800">
+                                {saved.name}
+                              </span>
+                              <span className="font-mono text-slate-500">
+                                {shortenAddress(saved.walletAddress, 6)}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-2 border-t border-slate-200/70">
+                      <span className="text-slate-500">
+                        Calculated Payout:{" "}
+                        <strong className="font-mono tabular-nums text-blue-700">
                           {computed ? `${computed.amountFormatted} ${asset}` : "—"}
                         </strong>{" "}
-                        <span className="text-slate-500">
+                        <span className="text-slate-400">
                           ({computed ? `${computed.percentageFormatted}%` : "0%"})
                         </span>
                       </span>
                       {recErrors.length > 0 && (
-                        <span className="text-rose-300">
+                        <span className="font-medium text-rose-600">
                           {recErrors[0].message}
                         </span>
                       )}
@@ -1130,22 +1230,22 @@ export function CreateDistributionView() {
           </Card>
         </div>
 
-        {/* Sticky Deterministic Summary Sidebar */}
-        <div className="space-y-4">
-          <Card className="sticky top-22 border-blue-500/25">
+        {/* Sticky Allocation Summary Sidebar */}
+        <div className="min-w-0 space-y-4">
+          <Card className="sticky top-22 border-slate-200">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-cyan-400" />
-                Deterministic Allocation Check
+                <ShieldCheck className="h-4 w-4 text-blue-600" />
+                Distribution Summary
               </CardTitle>
               <CardDescription>
-                Exact 7-decimal Stellar stroop calculation
+                Exact 7-decimal Stellar calculation
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
-              <div className="space-y-2.5 rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
+              <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
                 <SummaryRow
-                  label="Total Allocation"
+                  label="Total Payout"
                   value={`${plan.totalFormatted} ${asset}`}
                   highlight
                 />
@@ -1153,22 +1253,16 @@ export function CreateDistributionView() {
                   label="Allocation Sum"
                   value={`${plan.totalPercentageFormatted}%`}
                 />
+                <SummaryRow label="Recipients" value={`${recipients.length}`} />
                 <SummaryRow
-                  label="Recipients"
-                  value={`${recipients.length}`}
-                />
-                <SummaryRow
-                  label="Payment Mode"
+                  label="Mode"
                   value={
                     paymentMode === "direct"
-                      ? "Direct Bulk Payment"
+                      ? "Direct (Instant)"
                       : "Soroban Escrow"
                   }
                 />
-                <SummaryRow
-                  label="Network"
-                  value="Stellar Testnet"
-                />
+                <SummaryRow label="Network" value="Stellar Testnet" />
                 <SummaryRow
                   label="Est. Network Fee"
                   value={`~${plan.estimatedFeeXlm} XLM`}
@@ -1181,25 +1275,36 @@ export function CreateDistributionView() {
                 )}
               </div>
 
-              {plan.errors.length > 0 && (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 space-y-1.5 text-rose-200">
-                  <div className="font-semibold flex items-center gap-1.5">
-                    <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
-                    Validation Issues ({plan.errors.length})
-                  </div>
-                  <ul className="space-y-1 text-[11px] max-h-40 overflow-y-auto">
-                    {plan.errors.map((err, i) => (
-                      <li key={i}>• {err.message}</li>
-                    ))}
-                  </ul>
+              {!hasInteracted && missingAddressesCount > 0 ? (
+                <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-3 text-blue-900 flex items-start gap-2">
+                  <Info className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
+                  <span className="text-[11px] leading-relaxed">
+                    Add {missingAddressesCount} Stellar recipient{" "}
+                    {missingAddressesCount === 1 ? "address" : "addresses"} to
+                    enable review and approval.
+                  </span>
                 </div>
+              ) : (
+                plan.errors.length > 0 && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 space-y-1.5 text-rose-800">
+                    <div className="font-semibold flex items-center gap-1.5">
+                      <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                      Action Required ({plan.errors.length})
+                    </div>
+                    <ul className="space-y-1 text-[11px] max-h-40 overflow-y-auto">
+                      {plan.errors.map((err, i) => (
+                        <li key={i}>• {err.message}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )
               )}
 
               {plan.warnings.length > 0 && (
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-1.5 text-amber-200">
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-1.5 text-amber-900">
                   <div className="font-semibold flex items-center gap-1.5">
-                    <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
-                    Warnings
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                    Heads Up
                   </div>
                   <ul className="space-y-1 text-[11px]">
                     {plan.warnings.map((w, i) => (
@@ -1216,7 +1321,7 @@ export function CreateDistributionView() {
                   onClick={() => void connect()}
                 >
                   <Wallet className="h-4 w-4" />
-                  Connect Varial to Review & Sign
+                  Connect Varial to Review &amp; Sign
                 </Button>
               ) : (
                 <Button
@@ -1225,7 +1330,7 @@ export function CreateDistributionView() {
                   disabled={!plan.valid || networkMismatch}
                   onClick={openReview}
                 >
-                  Review & Approve Distribution
+                  Review &amp; Approve Distribution
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               )}
@@ -1234,6 +1339,39 @@ export function CreateDistributionView() {
         </div>
       </div>
 
+      {/* Bulk CSV / Paste Modal */}
+      <Dialog
+        open={bulkModalOpen}
+        onOpenChange={setBulkModalOpen}
+        title="Paste Recipients (CSV / Lines)"
+        description="Paste one recipient per line: Name, StellarAddress, ShareOrAmount (e.g. Alice, G..., 50)"
+      >
+        <div className="space-y-4">
+          <Textarea
+            value={bulkText}
+            onChange={(e) => setBulkText(e.target.value)}
+            placeholder={"Alice, G..., 60\nBob, G..., 40"}
+            rows={6}
+            className="font-mono text-xs"
+          />
+          {bulkError && (
+            <p className="text-xs font-medium text-rose-600">{bulkError}</p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setBulkModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleBulkImport}>
+              Import Recipients
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
       {/* Distribution Review & Execution Dialog */}
       <Dialog
         open={reviewOpen}
@@ -1241,24 +1379,24 @@ export function CreateDistributionView() {
           if (!executing) setReviewOpen(open);
         }}
         title="Review & Approve Distribution"
-        description="Verify every recipient address, exact stroop amount, and Stellar Testnet fee before signing in Varial."
+        description="Verify every recipient address, exact amount, and Stellar Testnet fee before signing in Varial."
       >
         {execSuccess ? (
           <div className="space-y-5">
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 text-center space-y-2">
-              <CheckCircle2 className="h-10 w-10 text-emerald-400 mx-auto" />
-              <h3 className="text-lg font-semibold text-white">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-2">
+              <CheckCircle2 className="h-10 w-10 text-emerald-600 mx-auto" />
+              <h3 className="text-lg font-semibold text-slate-900">
                 {execSuccess.mode === "direct"
                   ? "Direct Distribution Confirmed on Stellar Testnet"
                   : `Escrow Batch #${execSuccess.escrowBatchId} Funded on Soroban`}
               </h3>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-slate-600">
                 Ledger confirmation has been verified on-chain.
               </p>
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-medium text-slate-400">
+              <p className="text-xs font-semibold text-slate-700">
                 Verified Transaction Hash(es)
               </p>
               {execSuccess.txHashes.map((h) => (
@@ -1267,7 +1405,7 @@ export function CreateDistributionView() {
                   href={getExplorerTxUrl(h)}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5 text-xs font-mono text-cyan-300 hover:border-cyan-500/40"
+                  className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-mono text-blue-700 hover:border-blue-300"
                 >
                   <span className="truncate mr-2">{h}</span>
                   <ExternalLink className="h-4 w-4 shrink-0" />
@@ -1293,53 +1431,53 @@ export function CreateDistributionView() {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
-                <span className="text-slate-400">Total Amount</span>
-                <p className="mt-1 font-mono text-sm font-bold text-cyan-300">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <span className="text-slate-500">Total Amount</span>
+                <p className="mt-1 font-mono text-sm font-bold text-blue-700">
                   {plan.totalFormatted} {asset}
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
-                <span className="text-slate-400">Recipients</span>
-                <p className="mt-1 text-sm font-bold text-white">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <span className="text-slate-500">Recipients</span>
+                <p className="mt-1 text-sm font-bold text-slate-900">
                   {plan.recipients.length}
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
-                <span className="text-slate-400">Mode & Network</span>
-                <p className="mt-1 text-sm font-bold text-white capitalize">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <span className="text-slate-500">Mode &amp; Network</span>
+                <p className="mt-1 text-sm font-bold text-slate-900 capitalize">
                   {paymentMode} • Testnet
                 </p>
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-800 overflow-hidden">
-              <div className="max-h-56 overflow-y-auto">
+            <div className="rounded-xl border border-slate-200 overflow-hidden">
+              <div className="max-h-56 overflow-y-auto overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900/90 text-slate-400 border-b border-slate-800">
+                  <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                     <tr>
-                      <th className="px-3 py-2 font-medium">Recipient</th>
-                      <th className="px-3 py-2 font-medium">Address</th>
-                      <th className="px-3 py-2 font-medium text-right">%</th>
-                      <th className="px-3 py-2 font-medium text-right">
+                      <th className="px-3 py-2 font-semibold">Recipient</th>
+                      <th className="px-3 py-2 font-semibold">Address</th>
+                      <th className="px-3 py-2 font-semibold text-right">%</th>
+                      <th className="px-3 py-2 font-semibold text-right">
                         Amount ({asset})
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-slate-100">
                     {plan.recipients.map((r) => (
                       <tr key={r.id}>
-                        <td className="px-3 py-2 font-medium text-slate-200">
+                        <td className="px-3 py-2 font-medium text-slate-900 whitespace-nowrap">
                           {r.name}
                         </td>
-                        <td className="px-3 py-2 font-mono text-slate-400">
+                        <td className="px-3 py-2 font-mono text-slate-500 whitespace-nowrap">
                           {shortenAddress(r.address, 6)}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums text-slate-300">
+                        <td className="px-3 py-2 text-right tabular-nums text-slate-600 whitespace-nowrap">
                           {r.percentageFormatted}%
                         </td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums text-cyan-300">
+                        <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums text-blue-700 whitespace-nowrap">
                           {r.amountFormatted}
                         </td>
                       </tr>
@@ -1349,18 +1487,18 @@ export function CreateDistributionView() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-2.5 text-xs">
-              <span className="text-slate-400 flex items-center gap-1.5">
-                <Coins className="h-3.5 w-3.5 text-cyan-400" />
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+              <span className="text-slate-600 flex items-center gap-1.5">
+                <Coins className="h-3.5 w-3.5 text-blue-600" />
                 Estimated Stellar Network Fee
               </span>
-              <span className="font-mono text-slate-200">
+              <span className="font-mono font-semibold text-slate-900">
                 ~{plan.estimatedFeeXlm} XLM
               </span>
             </div>
 
             {plan.warnings.length > 0 && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200 space-y-1">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
                 {plan.warnings.map((w, i) => (
                   <p key={i}>• {w.message}</p>
                 ))}
@@ -1368,7 +1506,7 @@ export function CreateDistributionView() {
             )}
 
             {preflightWarnings.length > 0 && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 space-y-1">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1">
                 <p className="font-semibold">Horizon Preflight Failed:</p>
                 {preflightWarnings.map((w, i) => (
                   <p key={i}>• {w}</p>
@@ -1377,25 +1515,25 @@ export function CreateDistributionView() {
             )}
 
             {execError && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                 {execError}
               </div>
             )}
 
             {executing && (
-              <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3.5 flex items-center gap-3 text-xs text-cyan-200">
-                <Loader2 className="h-4 w-4 animate-spin text-cyan-400 shrink-0" />
+              <div className="rounded-xl border border-blue-200 bg-blue-50 p-3.5 flex items-center gap-3 text-xs text-blue-900">
+                <Loader2 className="h-4 w-4 animate-spin text-blue-600 shrink-0" />
                 <span>{execStage}</span>
               </div>
             )}
 
-            <label className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-slate-900/40 p-3 text-xs text-slate-300 cursor-pointer">
+            <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={explicitApproved}
                 onChange={(e) => setExplicitApproved(e.target.checked)}
                 disabled={executing}
-                className="mt-0.5 rounded border-slate-600 accent-cyan-500"
+                className="mt-0.5 rounded border-slate-300 accent-blue-600"
               />
               <span>
                 I have reviewed all recipient Stellar addresses, individual
@@ -1404,7 +1542,7 @@ export function CreateDistributionView() {
               </span>
             </label>
 
-            <div className="flex justify-end gap-2.5 pt-1">
+            <div className="flex flex-wrap justify-end gap-2.5 pt-1">
               <Button
                 type="button"
                 variant="outline"
@@ -1448,12 +1586,12 @@ function SummaryRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="text-slate-400">{label}</span>
+      <span className="text-slate-500">{label}</span>
       <span
         className={
           highlight
-            ? "font-mono font-bold text-cyan-300 tabular-nums"
-            : "font-medium text-slate-200 tabular-nums"
+            ? "font-mono font-bold text-blue-700 tabular-nums"
+            : "font-semibold text-slate-800 tabular-nums"
         }
       >
         {value}

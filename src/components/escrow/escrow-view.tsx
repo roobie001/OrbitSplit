@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  Info,
   Loader2,
   Lock,
   RefreshCw,
@@ -102,8 +103,8 @@ export function EscrowView() {
         });
         setActiveBatch(onChain);
         setBatchIdInput(String(idToInspect));
+        setNowSec(Math.floor(Date.now() / 1000));
 
-        // Sync latest state to DB mirror
         await fetch("/api/escrow", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -193,9 +194,7 @@ export function EscrowView() {
     void inspectBatchOnChain(num);
   };
 
-  const runEscrowAction = async (
-    action: "release" | "claim" | "refund"
-  ) => {
+  const runEscrowAction = async (action: "release" | "claim" | "refund") => {
     if (!activeBatch) return;
     if (!connected || !address) {
       setError("Connect your Varial wallet first.");
@@ -226,7 +225,8 @@ export function EscrowView() {
         const myAlloc = activeBatch.recipients.find(
           (r) => r.recipient === address
         );
-        amountDisplay = myAlloc?.amountFormatted || activeBatch.remainingFormatted;
+        amountDisplay =
+          myAlloc?.amountFormatted || activeBatch.remainingFormatted;
         preparedXdr = await buildClaimBatchTx({
           recipientAddress: address,
           batchId: activeBatch.batchId,
@@ -305,12 +305,13 @@ export function EscrowView() {
   const myRecipientRow = activeBatch?.recipients.find(
     (r) => r.recipient === address
   );
+  const isExpired = Boolean(activeBatch && nowSec > activeBatch.expiryTimestamp);
   const canRelease = Boolean(
     activeBatch &&
       isOwner &&
       !activeBatch.released &&
       !activeBatch.refunded &&
-      nowSec <= activeBatch.expiryTimestamp
+      !isExpired
   );
   const canClaim = Boolean(
     activeBatch &&
@@ -318,26 +319,50 @@ export function EscrowView() {
       !myRecipientRow.claimed &&
       activeBatch.released &&
       !activeBatch.refunded &&
-      nowSec <= activeBatch.expiryTimestamp
+      !isExpired
   );
   const canRefund = Boolean(
     activeBatch &&
       isOwner &&
       !activeBatch.refunded &&
-      nowSec > activeBatch.expiryTimestamp &&
+      isExpired &&
       activeBatch.remainingStroops > 0n
   );
+
+  const roleHint = !activeBatch
+    ? null
+    : !connected
+    ? `Viewing in read-only mode. Connect the batch owner (${shortenAddress(activeBatch.owner, 4)}) to release or refund, or a recipient wallet to claim.`
+    : isOwner
+    ? activeBatch.refunded
+      ? "Connected as Batch Owner. This batch has been refunded."
+      : !activeBatch.released && !isExpired
+      ? "Connected as Batch Owner. Click Release Batch so recipients can claim their funds."
+      : isExpired && activeBatch.remainingStroops > 0n
+      ? "Connected as Batch Owner. The claim window expired—you can refund the remaining balance."
+      : activeBatch.remainingStroops === 0n
+      ? "Connected as Batch Owner. All funds in this batch have been claimed."
+      : "Connected as Batch Owner. Batch is released and awaiting recipient claims."
+    : myRecipientRow
+    ? myRecipientRow.claimed
+      ? `Connected as Recipient. Your ${myRecipientRow.amountFormatted} allocation is already claimed.`
+      : activeBatch.released && !isExpired
+      ? `Connected as Recipient. Your ${myRecipientRow.amountFormatted} allocation is ready to claim.`
+      : isExpired
+      ? "Connected as Recipient. The claim window for this batch has expired."
+      : "Connected as Recipient. Waiting for the batch owner to release funds."
+    : `Connected as ${shortenAddress(address || "", 4)} (observer). Connect the batch owner or a listed recipient wallet to execute actions.`;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Soroban Escrow Management
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Inspect live contract batches, authorize owner release, claim
-            recipient allocations, or refund expired unclaimed balances.
+          <p className="mt-1 text-sm text-slate-500">
+            Inspect live contract batches, release locked funds, claim recipient
+            allocations, or refund expired unclaimed balances.
           </p>
         </div>
 
@@ -346,7 +371,7 @@ export function EscrowView() {
             href={getExplorerContractUrl(contractId)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs font-mono text-cyan-300 hover:border-cyan-500/40"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono font-medium text-blue-700 hover:border-blue-300 shadow-2xs self-start"
           >
             Contract: {shortenAddress(contractId, 6)}
             <ExternalLink className="h-3.5 w-3.5" />
@@ -358,7 +383,7 @@ export function EscrowView() {
 
       {/* Batch Lookup Bar */}
       <Card>
-        <CardContent className="pt-5">
+        <CardContent className="pt-5 space-y-3">
           <form
             onSubmit={handleLookupSubmit}
             className="flex flex-col sm:flex-row gap-3"
@@ -367,7 +392,7 @@ export function EscrowView() {
               <Input
                 value={batchIdInput}
                 onChange={(e) => setBatchIdInput(e.target.value)}
-                placeholder="Enter Soroban Escrow Batch ID (e.g. 1) to read live on-chain state..."
+                placeholder="Enter Soroban Escrow Batch ID (e.g. 1) to inspect live on-chain state..."
                 inputMode="numeric"
               />
             </div>
@@ -385,27 +410,39 @@ export function EscrowView() {
               )}
             </Button>
           </form>
+          {!activeBatch && contractId && (
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <span>Quick try:</span>
+              <button
+                type="button"
+                onClick={() => void inspectBatchOnChain(1)}
+                className="font-semibold text-blue-600 hover:text-blue-700 underline cursor-pointer"
+              >
+                Inspect live Testnet Batch #1
+              </button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
       {error && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200 flex items-center gap-2.5">
-          <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 flex items-center gap-2.5">
+          <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {successMsg && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-2 font-medium">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
             {successMsg.text}
           </span>
           <a
             href={getExplorerTxUrl(successMsg.txHash)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 font-mono text-cyan-300 underline"
+            className="inline-flex items-center gap-1 font-mono font-semibold text-blue-700 underline"
           >
             View Tx {shortenAddress(successMsg.txHash, 5)}
             <ExternalLink className="h-3 w-3" />
@@ -415,10 +452,10 @@ export function EscrowView() {
 
       {/* Active On-Chain Batch Inspector */}
       {activeBatch && (
-        <Card className="border-cyan-500/30">
+        <Card className="border-blue-200">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <CardTitle className="text-lg">
                   Batch #{activeBatch.batchId}{" "}
                   {activeBatch.label ? `• ${activeBatch.label}` : ""}
@@ -444,12 +481,11 @@ export function EscrowView() {
                   href={getExplorerAccountUrl(activeBatch.owner)}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-mono text-cyan-400 hover:underline"
+                  className="font-mono font-medium text-blue-700 hover:underline"
                 >
                   {shortenAddress(activeBatch.owner, 6)}
                 </a>{" "}
-                • Expiry:{" "}
-                {formatDateTime(activeBatch.expiryTimestamp * 1000)}
+                • Expiry: {formatDateTime(activeBatch.expiryTimestamp * 1000)}
               </CardDescription>
             </div>
 
@@ -524,7 +560,14 @@ export function EscrowView() {
           </CardHeader>
 
           <CardContent className="space-y-5">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 text-xs">
+            {roleHint && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-blue-900 flex items-start gap-2">
+                <Info className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
+                <span>{roleHint}</span>
+              </div>
+            )}
+
+            <div className="grid gap-3 grid-cols-2 lg:grid-cols-5 text-xs">
               <MetricBox
                 label="Total Funded"
                 value={activeBatch.totalFundedFormatted}
@@ -534,11 +577,11 @@ export function EscrowView() {
                 value={activeBatch.released ? "Released" : "Locked (Pending)"}
               />
               <MetricBox
-                label="Claimed Amount"
+                label="Claimed"
                 value={`${activeBatch.totalClaimedFormatted} (${activeBatch.claimedCount}/${activeBatch.recipientCount})`}
               />
               <MetricBox
-                label="Remaining Balance"
+                label="Remaining"
                 value={activeBatch.remainingFormatted}
               />
               <MetricBox
@@ -548,54 +591,61 @@ export function EscrowView() {
             </div>
 
             <div>
-              <h4 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <h4 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Recipient Claim Statuses
               </h4>
-              <div className="rounded-xl border border-slate-800 overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900/90 text-slate-400 border-b border-slate-800">
-                    <tr>
-                      <th className="px-4 py-2.5 font-medium">
-                        Recipient Address
-                      </th>
-                      <th className="px-4 py-2.5 font-medium text-right">
-                        Allocation
-                      </th>
-                      <th className="px-4 py-2.5 font-medium text-right">
-                        Claim Status
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/70">
-                    {activeBatch.recipients.map((rec) => {
-                      const isMe = address && rec.recipient === address;
-                      return (
-                        <tr key={rec.recipient} className="hover:bg-slate-900/40">
-                          <td className="px-4 py-3 font-mono text-slate-200">
-                            <span className="inline-flex items-center gap-2">
-                              {rec.recipient}
-                              {isMe && <Badge variant="cyan">You</Badge>}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums text-cyan-300">
-                            {rec.amountFormatted}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            {rec.claimed ? (
-                              <Badge variant="success">Claimed</Badge>
-                            ) : activeBatch.refunded ? (
-                              <Badge variant="neutral">Refunded</Badge>
-                            ) : activeBatch.released ? (
-                              <Badge variant="cyan">Claimable</Badge>
-                            ) : (
-                              <Badge variant="warning">Awaiting Release</Badge>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="rounded-xl border border-slate-200 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th className="px-4 py-2.5 font-semibold">
+                          Recipient Address
+                        </th>
+                        <th className="px-4 py-2.5 font-semibold text-right">
+                          Allocation
+                        </th>
+                        <th className="px-4 py-2.5 font-semibold text-right">
+                          Claim Status
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activeBatch.recipients.map((rec) => {
+                        const isMe = address && rec.recipient === address;
+                        return (
+                          <tr
+                            key={rec.recipient}
+                            className="hover:bg-slate-50/80"
+                          >
+                            <td className="px-4 py-3 font-mono text-slate-700 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-2">
+                                {rec.recipient}
+                                {isMe && <Badge variant="cyan">You</Badge>}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-blue-700 whitespace-nowrap">
+                              {rec.amountFormatted}
+                            </td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              {rec.claimed ? (
+                                <Badge variant="success">Claimed</Badge>
+                              ) : activeBatch.refunded ? (
+                                <Badge variant="neutral">Refunded</Badge>
+                              ) : activeBatch.released ? (
+                                <Badge variant="cyan">Claimable</Badge>
+                              ) : (
+                                <Badge variant="warning">
+                                  Awaiting Release
+                                </Badge>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </CardContent>
@@ -607,7 +657,7 @@ export function EscrowView() {
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Lock className="h-4 w-4 text-blue-400" />
+              <Lock className="h-4 w-4 text-indigo-600" />
               Tracked Escrow Batches
             </CardTitle>
             <CardDescription>
@@ -628,7 +678,7 @@ export function EscrowView() {
         </CardHeader>
         <CardContent>
           {trackedBatches.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-xs text-slate-500">
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-8 text-center text-xs text-slate-500">
               No escrow batches recorded yet. Create an Escrow Distribution or
               enter an existing Batch ID above to inspect it on-chain.
             </div>
@@ -636,41 +686,41 @@ export function EscrowView() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-800 text-slate-400">
-                    <th className="pb-2.5 font-medium">Batch</th>
-                    <th className="pb-2.5 font-medium">Owner</th>
-                    <th className="pb-2.5 font-medium">Funded</th>
-                    <th className="pb-2.5 font-medium">Claimed</th>
-                    <th className="pb-2.5 font-medium">Expiry</th>
-                    <th className="pb-2.5 font-medium">Status</th>
-                    <th className="pb-2.5 font-medium text-right">Action</th>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="pb-2.5 font-semibold">Batch</th>
+                    <th className="pb-2.5 font-semibold">Owner</th>
+                    <th className="pb-2.5 font-semibold">Funded</th>
+                    <th className="pb-2.5 font-semibold">Claimed</th>
+                    <th className="pb-2.5 font-semibold">Expiry</th>
+                    <th className="pb-2.5 font-semibold">Status</th>
+                    <th className="pb-2.5 font-semibold text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-slate-100">
                   {trackedBatches.map((b) => (
-                    <tr key={b.id} className="hover:bg-slate-900/40">
-                      <td className="py-3 pr-3">
-                        <div className="font-semibold text-white">
+                    <tr key={b.id} className="hover:bg-slate-50/80">
+                      <td className="py-3 pr-3 whitespace-nowrap">
+                        <div className="font-semibold text-slate-900">
                           #{b.batchId} {b.label ? `• ${b.label}` : ""}
                         </div>
                       </td>
-                      <td className="py-3 pr-3 font-mono text-slate-400">
+                      <td className="py-3 pr-3 font-mono text-slate-500 whitespace-nowrap">
                         {shortenAddress(b.ownerWallet, 5)}
                       </td>
-                      <td className="py-3 pr-3 font-mono tabular-nums text-slate-200">
+                      <td className="py-3 pr-3 font-mono font-medium tabular-nums text-slate-900 whitespace-nowrap">
                         {formatStroops(BigInt(b.totalFundedStroops))}{" "}
                         {b.assetCode}
                       </td>
-                      <td className="py-3 pr-3 font-mono tabular-nums text-cyan-300">
+                      <td className="py-3 pr-3 font-mono font-semibold tabular-nums text-blue-700 whitespace-nowrap">
                         {formatStroops(BigInt(b.claimedStroops))} {b.assetCode}
                       </td>
-                      <td className="py-3 pr-3 text-slate-400">
+                      <td className="py-3 pr-3 text-slate-500 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="h-3 w-3" />
                           {formatDateTime(b.expiryTimestamp)}
                         </span>
                       </td>
-                      <td className="py-3 pr-3">
+                      <td className="py-3 pr-3 whitespace-nowrap">
                         <Badge
                           variant={
                             b.status === "completed"
@@ -686,7 +736,7 @@ export function EscrowView() {
                           {b.status.replace("_", " ")}
                         </Badge>
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="py-3 text-right whitespace-nowrap">
                         <Button
                           size="sm"
                           variant="secondary"
@@ -709,9 +759,9 @@ export function EscrowView() {
 
 function MetricBox({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
-      <span className="text-[11px] text-slate-400">{label}</span>
-      <p className="mt-1 font-mono text-sm font-semibold text-white tabular-nums">
+    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+      <span className="text-[11px] font-medium text-slate-500">{label}</span>
+      <p className="mt-1 font-mono text-sm font-bold text-slate-900 tabular-nums">
         {value}
       </p>
     </div>

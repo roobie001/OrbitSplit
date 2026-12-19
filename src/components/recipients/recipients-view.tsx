@@ -57,7 +57,9 @@ export function RecipientsView() {
     e.preventDefault();
     setError(null);
     if (!address) {
-      setError("Connect your Varial wallet to save recipients under your address.");
+      setError(
+        "Connect your Varial wallet to save recipients under your address."
+      );
       return;
     }
     if (!name.trim()) {
@@ -106,10 +108,10 @@ export function RecipientsView() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
           Recipient Address Book
         </h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-slate-500">
           Store verified public Stellar Testnet contributor addresses so AI and
           manual distributions can reference them safely.
         </p>
@@ -119,7 +121,7 @@ export function RecipientsView() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <Plus className="h-4 w-4 text-cyan-400" />
+              <Plus className="h-4 w-4 text-blue-600" />
               Add Saved Recipient
             </CardTitle>
             <CardDescription>
@@ -128,7 +130,7 @@ export function RecipientsView() {
           </CardHeader>
           <CardContent>
             {!connected ? (
-              <div className="space-y-3 text-xs text-slate-400">
+              <div className="space-y-3 text-xs text-slate-600">
                 <p>
                   Connect your Varial wallet to associate saved recipients with
                   your public address.
@@ -141,7 +143,7 @@ export function RecipientsView() {
             ) : (
               <form onSubmit={handleSave} className="space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
                     Name
                   </label>
                   <Input
@@ -151,7 +153,7 @@ export function RecipientsView() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
                     Role / Tag (optional)
                   </label>
                   <Input
@@ -161,7 +163,7 @@ export function RecipientsView() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
                     Stellar Public Key (G...)
                   </label>
                   <Input
@@ -171,7 +173,9 @@ export function RecipientsView() {
                     className="font-mono text-xs"
                   />
                 </div>
-                {error && <p className="text-xs text-rose-300">{error}</p>}
+                {error && (
+                  <p className="text-xs font-medium text-rose-600">{error}</p>
+                )}
                 <Button type="submit" className="w-full" disabled={saving}>
                   {saving ? "Saving..." : "Save Recipient"}
                 </Button>
@@ -180,44 +184,45 @@ export function RecipientsView() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-2 min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <BookUser className="h-4 w-4 text-blue-400" />
+              <BookUser className="h-4 w-4 text-blue-600" />
               Saved Contributors ({recipients.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
             {recipients.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-xs text-slate-500">
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-8 text-center text-xs text-slate-500">
                 No saved recipients yet. Add team members or contributors on the
                 left to reuse them in AI and manual distributions.
               </div>
             ) : (
-              <div className="divide-y divide-slate-800/80">
+              <div className="divide-y divide-slate-100">
                 {recipients.map((rec) => (
                   <div
                     key={rec.id}
                     className="flex items-center justify-between gap-3 py-3 text-xs"
                   >
-                    <div>
-                      <p className="font-semibold text-white">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900 truncate">
                         {rec.name}
                         {rec.roleLabel && (
-                          <span className="ml-2 text-slate-400 font-normal">
+                          <span className="ml-2 text-slate-500 font-normal">
                             • {rec.roleLabel}
                           </span>
                         )}
                       </p>
-                      <p className="mt-0.5 font-mono text-slate-400">
+                      <p className="mt-0.5 font-mono text-slate-500 truncate">
                         {shortenAddress(rec.walletAddress, 10)}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => void handleDelete(rec.id)}
-                      className="rounded-lg p-2 text-slate-500 hover:bg-slate-800 hover:text-rose-400 cursor-pointer"
+                      className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer shrink-0"
                       title="Delete recipient"
+                      aria-label={`Delete ${rec.name}`}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

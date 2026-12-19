@@ -31,13 +31,13 @@ export function ProductShowcase() {
   const [tab, setTab] = useState<"review" | "escrow">("review");
 
   return (
-    <div className="rounded-3xl border border-slate-800/90 bg-[#080F22]/90 p-5 sm:p-8 shadow-2xl shadow-black/50">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-6">
+    <div className="rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-8 shadow-[0_8px_32px_-8px_rgba(15,23,42,0.08)]">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-6">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-blue-600">
             Product Showcase
           </span>
-          <h3 className="mt-1 text-xl sm:text-2xl font-bold text-white">
+          <h3 className="mt-1 text-xl sm:text-2xl font-bold text-slate-900">
             Built for review clarity and on-chain control
           </h3>
         </div>
@@ -45,7 +45,7 @@ export function ProductShowcase() {
         <div
           role="tablist"
           aria-label="Product showcase views"
-          className="inline-flex rounded-xl border border-slate-800 bg-[#050916] p-1 self-start"
+          className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 self-start"
         >
           <button
             type="button"
@@ -54,8 +54,8 @@ export function ProductShowcase() {
             onClick={() => setTab("review")}
             className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
               tab === "review"
-                ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow"
-                : "text-slate-400 hover:text-white"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Distribution Review
@@ -67,8 +67,8 @@ export function ProductShowcase() {
             onClick={() => setTab("escrow")}
             className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
               tab === "escrow"
-                ? "bg-gradient-to-r from-blue-600 to-violet-500 text-white shadow"
-                : "text-slate-400 hover:text-white"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Soroban Escrow Console
@@ -78,40 +78,41 @@ export function ProductShowcase() {
 
       {tab === "review" ? (
         <div className="mt-6 grid gap-6 lg:grid-cols-5">
-          <div className="lg:col-span-3 min-w-0 rounded-2xl border border-slate-800 bg-[#050916]/90 overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3 text-xs">
-              <span className="font-semibold text-white">
+          <div className="lg:col-span-3 min-w-0 rounded-2xl border border-slate-200 bg-slate-50/50 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3 text-xs">
+              <span className="font-semibold text-slate-900">
                 Review &amp; Approve Distribution
               </span>
-              <span className="text-slate-400">
-                Horizon Preflight: <span className="text-emerald-300">Passed</span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Recipients &amp; trustlines checked
               </span>
             </div>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto bg-white">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900/70 text-slate-400 border-b border-slate-800">
+                <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Recipient</th>
-                    <th className="px-4 py-2.5 font-medium">Address</th>
-                    <th className="px-4 py-2.5 font-medium text-right">Share</th>
-                    <th className="px-4 py-2.5 font-medium text-right">
+                    <th className="px-4 py-2.5 font-semibold">Recipient</th>
+                    <th className="px-4 py-2.5 font-semibold">Address</th>
+                    <th className="px-4 py-2.5 font-semibold text-right">Share</th>
+                    <th className="px-4 py-2.5 font-semibold text-right">
                       Amount (USDC)
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-slate-100">
                   {REVIEW_ROWS.map((row) => (
-                    <tr key={row.name}>
-                      <td className="px-4 py-2.5 font-medium text-slate-200">
+                    <tr key={row.name} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-2.5 font-medium text-slate-900 whitespace-nowrap">
                         {row.name}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-slate-400">
+                      <td className="px-4 py-2.5 font-mono text-slate-500 whitespace-nowrap">
                         {row.addr}
                       </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-slate-300">
+                      <td className="px-4 py-2.5 text-right tabular-nums text-slate-600 whitespace-nowrap">
                         {row.pct}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums text-cyan-300">
+                      <td className="px-4 py-2.5 text-right font-mono font-semibold tabular-nums text-blue-700 whitespace-nowrap">
                         {row.amt}
                       </td>
                     </tr>
@@ -121,127 +122,129 @@ export function ProductShowcase() {
             </div>
           </div>
 
-          <div className="lg:col-span-2 min-w-0 flex flex-col justify-between rounded-2xl border border-blue-500/25 bg-[#0A132A] p-5 space-y-4">
+          <div className="lg:col-span-2 min-w-0 flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/80 p-5 space-y-4">
             <div className="space-y-3 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">Payment Mode</span>
-                <span className="font-semibold text-white">
+                <span className="text-slate-500">Payment Mode</span>
+                <span className="font-semibold text-slate-900">
                   Direct Bulk Payment
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">Network</span>
-                <span className="font-semibold text-cyan-300">
+                <span className="text-slate-500">Network</span>
+                <span className="font-semibold text-blue-700">
                   Stellar Testnet
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">Est. Network Fee</span>
-                <span className="font-mono text-slate-200">~0.00010 XLM</span>
+                <span className="text-slate-500">Est. Network Fee</span>
+                <span className="font-mono font-medium text-slate-800">
+                  ~0.00010 XLM
+                </span>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 flex items-start gap-2.5 text-[11px] text-slate-300">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div className="rounded-xl border border-slate-200 bg-white p-3 flex items-start gap-2.5 text-[11px] text-slate-600 leading-relaxed">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
                 <span>
-                  I have verified all recipient addresses, individual stroop
-                  amounts, and network fees before signing in Varial.
+                  I have verified every recipient address, individual amount,
+                  and fee before authorizing in my Varial wallet.
                 </span>
               </div>
             </div>
 
             <Link
               href="/create"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2.5 text-xs font-semibold text-white hover:from-blue-500 hover:to-cyan-400 transition-all"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
             >
-              Try Distribution Builder
+              Open Distribution Builder
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
       ) : (
         <div className="mt-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-[#050916]/90 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-white">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-slate-900">
                   Batch #1 • Contributor Sprint Escrow
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/30 bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300">
+                <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
                   Partially Claimed
                 </span>
               </div>
-              <p className="mt-1 text-xs text-slate-400 font-mono">
+              <p className="mt-1 text-xs text-slate-500 font-mono">
                 Contract: CA5LMN...C7OMOZ
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-slate-300">
-                <Unlock className="h-3.5 w-3.5 text-emerald-400" />
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-medium text-emerald-700">
+                <Unlock className="h-3.5 w-3.5" />
                 Released by Owner
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-slate-300">
-                <Clock className="h-3.5 w-3.5 text-cyan-400" />
-                7d Expiry Guard
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700">
+                <Clock className="h-3.5 w-3.5 text-blue-600" />
+                7d Claim Window
               </span>
             </div>
           </div>
 
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 text-xs">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
-              <span className="text-slate-400">Total Funded</span>
-              <p className="mt-1 font-mono text-sm font-bold text-white tabular-nums">
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <span className="text-slate-500">Total Funded</span>
+              <p className="mt-1 font-mono text-sm font-bold text-slate-900 tabular-nums">
                 5,000.00 USDC
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
-              <span className="text-slate-400">Claimed (3/5)</span>
-              <p className="mt-1 font-mono text-sm font-bold text-emerald-300 tabular-nums">
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <span className="text-slate-500">Claimed (3/5)</span>
+              <p className="mt-1 font-mono text-sm font-bold text-emerald-700 tabular-nums">
                 3,250.00 USDC
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
-              <span className="text-slate-400">Remaining</span>
-              <p className="mt-1 font-mono text-sm font-bold text-cyan-300 tabular-nums">
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <span className="text-slate-500">Remaining</span>
+              <p className="mt-1 font-mono text-sm font-bold text-blue-700 tabular-nums">
                 1,750.00 USDC
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
-              <span className="text-slate-400">Refund Policy</span>
-              <p className="mt-1 text-sm font-semibold text-violet-300">
-                Post-Expiry O(1)
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <span className="text-slate-500">Unclaimed Funds</span>
+              <p className="mt-1 text-sm font-semibold text-indigo-700">
+                Owner Refundable
               </p>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-[#050916]/90 overflow-hidden">
+          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900/70 text-slate-400 border-b border-slate-800">
+                <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Recipient</th>
-                    <th className="px-4 py-2.5 font-medium text-right">
+                    <th className="px-4 py-2.5 font-semibold">Recipient</th>
+                    <th className="px-4 py-2.5 font-semibold text-right">
                       Allocation
                     </th>
-                    <th className="px-4 py-2.5 font-medium text-right">Status</th>
+                    <th className="px-4 py-2.5 font-semibold text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-slate-100">
                   {ESCROW_ROWS.map((row) => (
-                    <tr key={row.addr}>
-                      <td className="px-4 py-2.5 font-mono text-slate-300 whitespace-nowrap">
+                    <tr key={row.addr} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-2.5 font-mono text-slate-700 whitespace-nowrap">
                         {row.addr}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">
+                      <td className="px-4 py-2.5 text-right font-mono font-medium tabular-nums text-slate-900 whitespace-nowrap">
                         {row.amt}
                       </td>
                       <td className="px-4 py-2.5 text-right whitespace-nowrap">
                         {row.status === "Claimed" ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] text-emerald-300">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
                             <ShieldCheck className="h-3 w-3" />
                             Claimed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/30 bg-cyan-500/15 px-2.5 py-0.5 text-[11px] text-cyan-300">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-medium text-sky-700">
                             <Lock className="h-3 w-3" />
                             Claimable
                           </span>
@@ -257,7 +260,7 @@ export function ProductShowcase() {
           <div className="flex justify-end">
             <Link
               href="/escrow"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-4 py-2 text-xs font-semibold text-white hover:border-cyan-400/50 transition-colors"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
             >
               Open Escrow Console
               <ArrowRight className="h-3.5 w-3.5" />

@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --background: #040712;
-  --foreground: #f1f5f9;
-  --card: #0a1226;
-  --card-elevated: #0f1a36;
-  --border: rgba(148, 163, 184, 0.14);
-  --primary: #3b82f6;
-  --accent: #22d3ee;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-subtle: #f1f5f9;
+  --border: #e2e8f0;
+  --primary: #2563eb;
+  --accent: #4f46e5;
 }
 
 @theme inline {
@@ -24,36 +24,36 @@ html {
 
 html,
 body {
-  background-color: #040712;
-  color: #f1f5f9;
+  background-color: #f8fafc;
+  color: #0f172a;
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
 }
 
-/* Subtle fintech grid backdrop */
+/* Subtle institutional light grid for app workspace */
 .bg-orbit-grid {
+  background-color: #f8fafc;
   background-image:
-    radial-gradient(circle at 18% 0%, rgba(59, 130, 246, 0.14), transparent 45%),
-    radial-gradient(circle at 88% 12%, rgba(34, 211, 238, 0.09), transparent 38%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+    radial-gradient(circle at 14% 0%, rgba(37, 99, 235, 0.05), transparent 42%),
+    linear-gradient(to right, rgba(15, 23, 42, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
 }
 
-/* Restrained ambient backdrop for marketing landing page */
+/* Luminous light editorial backdrop for landing page */
 .bg-landing-ambient {
+  background-color: #f8fafc;
   background-image:
-    radial-gradient(ellipse 65% 45% at 50% -10%, rgba(59, 130, 246, 0.22), transparent 70%),
-    radial-gradient(ellipse 45% 35% at 82% 14%, rgba(139, 92, 246, 0.16), transparent 68%),
-    radial-gradient(ellipse 40% 30% at 15% 24%, rgba(34, 211, 238, 0.09), transparent 65%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.025) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 56px 56px, 56px 56px;
+    radial-gradient(ellipse 70% 45% at 50% -8%, rgba(37, 99, 235, 0.11), transparent 72%),
+    radial-gradient(ellipse 45% 35% at 85% 12%, rgba(79, 70, 229, 0.08), transparent 68%),
+    linear-gradient(to right, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
 }
 
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -62,15 +62,11 @@ body {
 }
 
 .animate-fade-up {
-  animation: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-fade-up-delay-1 {
-  animation: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
-}
-
-.animate-fade-up-delay-2 {
-  animation: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+  animation: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -78,8 +74,7 @@ body {
     scroll-behavior: auto;
   }
   .animate-fade-up,
-  .animate-fade-up-delay-1,
-  .animate-fade-up-delay-2 {
+  .animate-fade-up-delay-1 {
     animation: none;
   }
 }

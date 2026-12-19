@@ -5,7 +5,7 @@ export default function EscrowPage() {
   return (
     <Suspense
       fallback={
-        <div className="h-96 rounded-2xl border border-slate-800 bg-[#0A1226] animate-pulse" />
+        <div className="h-96 rounded-2xl border border-slate-200 bg-slate-100 animate-pulse" />
       }
     >
       <EscrowView />

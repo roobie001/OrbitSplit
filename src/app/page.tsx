@@ -33,90 +33,81 @@ const HOW_IT_WORKS = [
     title: "Describe",
     description:
       "Enter recipients, amounts, or percentage allocations. AI can help prepare the distribution.",
-    detail: "Natural-language parsing or manual entry with saved Address Book lookup.",
+    detail: "Use plain English, manual rows, or your saved Address Book.",
     icon: Sparkles,
-    accent: "text-cyan-300 border-cyan-500/30 bg-cyan-500/10",
+    accent: "text-indigo-700 border-indigo-200 bg-indigo-50",
   },
   {
     step: "02",
     title: "Review",
     description:
       "Validate recipients, inspect allocations, and see the complete distribution before approval.",
-    detail: "Deterministic 7-decimal stroop math, duplicate checks, and Horizon trustline validation.",
+    detail: "Automatic duplicate detection, 7-decimal rounding, and fee preview.",
     icon: FileCheck2,
-    accent: "text-blue-300 border-blue-500/30 bg-blue-500/10",
+    accent: "text-blue-700 border-blue-200 bg-blue-50",
   },
   {
     step: "03",
     title: "Approve",
-    description:
-      "Connect your wallet and authorize the transaction.",
-    detail: "Sign explicitly in Varial for instant bulk payout or Soroban escrow lock.",
+    description: "Connect your wallet and authorize the transaction.",
+    detail: "Sign explicitly in Varial for instant bulk payout or Soroban escrow.",
     icon: Wallet,
-    accent: "text-violet-300 border-violet-500/30 bg-violet-500/10",
+    accent: "text-emerald-700 border-emerald-200 bg-emerald-50",
   },
 ];
 
 const FEATURES = [
   {
-    tag: "AI Allocation",
+    tag: "AI Preparation",
     title: "AI-assisted allocation",
     description:
-      "Describe your split in plain English. Our provider-independent server parser extracts recipients, assets, and shares into Zod-validated JSON—flagging missing addresses or conflicting totals while never inventing keys or signing transactions.",
+      "Describe a payout in plain language and get a structured recipient split ready to review. OrbitSplit highlights missing wallet addresses or conflicting percentages and never invents addresses or signs transactions.",
     highlights: [
-      "Strict Zod schema validation",
-      "Zero fabricated G... addresses",
-      "Manual builder always works offline",
+      "Plain-English split parsing",
+      "Flags missing addresses",
+      "Manual mode always works",
     ],
     icon: Sparkles,
-    gradient: "from-cyan-500/15 via-blue-500/5 to-transparent",
-    border: "border-cyan-500/25",
-    iconColor: "text-cyan-300",
+    iconBg: "border-indigo-200 bg-indigo-50 text-indigo-700",
   },
   {
-    tag: "Horizon Settlement",
+    tag: "Instant Settlement",
     title: "Bulk direct payments",
     description:
-      "Execute up to 100 Stellar payment operations inside a single atomic wallet-approved transaction. OrbitSplit checks sender reserves, destination accounts, and Testnet USDC trustlines before building.",
+      "Send up to 100 individual Stellar payments in a single wallet-approved transaction. OrbitSplit checks your balance, recipient accounts, and USDC trustlines before you sign.",
     highlights: [
-      "One operation per recipient",
-      "Preflight Horizon verification",
-      "Confirmed ledger hash tracking",
+      "Up to 100 recipients per tx",
+      "Pre-send trustline checks",
+      "Verified Explorer hashes",
     ],
     icon: Send,
-    gradient: "from-blue-500/15 via-indigo-500/5 to-transparent",
-    border: "border-blue-500/25",
-    iconColor: "text-blue-300",
+    iconBg: "border-blue-200 bg-blue-50 text-blue-700",
   },
   {
-    tag: "Deterministic Math",
+    tag: "Exact Precision",
     title: "Percentage-based distribution",
     description:
-      "Every split is recalculated in integer bigint stroops at 7-decimal Stellar precision. Percentage allocations require an exact 100% total and resolve indivisible remainder stroops deterministically.",
+      "Every split is calculated with exact integer arithmetic down to 7 decimal places. Percentages must total 100%, and remainder stroops are assigned deterministically so nothing is lost to rounding.",
     highlights: [
       "Zero floating-point drift",
-      "Largest-remainder rounding",
-      "Duplicate & StrKey checks",
+      "Exact 100% validation",
+      "Duplicate address guard",
     ],
     icon: Percent,
-    gradient: "from-indigo-500/15 via-violet-500/5 to-transparent",
-    border: "border-indigo-500/25",
-    iconColor: "text-indigo-300",
+    iconBg: "border-sky-200 bg-sky-50 text-sky-700",
   },
   {
-    tag: "Soroban Smart Contract",
+    tag: "Programmable Escrow",
     title: "Programmable Soroban escrow",
     description:
-      "Lock batch funds inside OrbitSplit's Rust Soroban escrow contract on Stellar Testnet. Owners authorize release when milestones are met, recipients claim individually, and unclaimed funds are refundable after expiry.",
+      "Lock a distribution batch inside OrbitSplit's Soroban smart contract on Stellar Testnet. Release funds when milestones are met, let recipients claim individually, and reclaim unclaimed balances after expiry.",
     highlights: [
-      "Owner release & O(1) claims",
-      "Expiry-gated unclaimed refunds",
-      "Bounded 25-recipient batches",
+      "Owner-controlled release",
+      "Individual recipient claims",
+      "Post-expiry refunds",
     ],
     icon: Lock,
-    gradient: "from-violet-500/15 via-blue-500/5 to-transparent",
-    border: "border-violet-500/25",
-    iconColor: "text-violet-300",
+    iconBg: "border-emerald-200 bg-emerald-50 text-emerald-700",
   },
 ];
 
@@ -126,72 +117,72 @@ export default function LandingPage() {
     "CA5LMNJNMWR5E6TIDQMU27F2JLQCJZQXBVFT26ENHOJ5HKQIJQC7OMOZ";
 
   return (
-    <div className="min-h-screen bg-[#040712] bg-landing-ambient text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-[#F8FAFC] bg-landing-ambient text-slate-900 flex flex-col">
       <LandingNav />
 
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="relative overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-28">
+        <section className="relative overflow-hidden pt-12 pb-16 sm:pt-20 sm:pb-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
-              <div className="lg:col-span-6 min-w-0 space-y-7 animate-fade-up">
-                <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1.5 text-xs font-medium text-blue-200">
-                  <span className="h-2 w-2 rounded-full bg-cyan-400" />
-                  Built on Stellar Testnet • Soroban Escrow &amp; Varial Signing
+            <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+              <div className="lg:col-span-6 min-w-0 space-y-6 animate-fade-up">
+                <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-700">
+                  <span className="h-2 w-2 rounded-full bg-blue-600" />
+                  Built on Stellar Testnet • Non-Custodial Varial Signing
                 </div>
 
-                <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.08]">
+                <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl lg:text-[54px] leading-[1.07]">
                   Payments,{" "}
-                  <span className="bg-gradient-to-r from-blue-400 via-cyan-300 to-violet-400 bg-clip-text text-transparent">
+                  <span className="text-blue-600">
                     intelligently distributed.
                   </span>
                 </h1>
 
-                <p className="max-w-xl text-base sm:text-lg leading-relaxed text-slate-300">
+                <p className="max-w-xl text-base sm:text-lg leading-relaxed text-slate-600">
                   Turn complex payment distributions into simple, transparent
                   workflows. Let AI prepare the allocation, review every
                   recipient, and approve the entire distribution yourself.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3.5 pt-1">
+                <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Link
                     href="/app"
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 px-6 py-3.5 text-sm font-semibold text-white shadow-xl shadow-blue-950/50 transition-all hover:from-blue-500 hover:to-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition-all hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                   >
                     Start distributing
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <a
                     href="#how-it-works"
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/60 px-6 py-3.5 text-sm font-semibold text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3.5 text-sm font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                   >
                     See how it works
                   </a>
                 </div>
 
-                <div className="grid grid-cols-1 min-[430px]:grid-cols-3 gap-4 border-t border-slate-800/80 pt-6 text-xs">
+                <div className="grid grid-cols-1 min-[430px]:grid-cols-3 gap-4 border-t border-slate-200 pt-6 text-xs">
                   <div>
-                    <p className="font-mono text-base sm:text-lg font-bold text-white tabular-nums">
+                    <p className="font-mono text-base sm:text-lg font-bold text-slate-900 tabular-nums">
                       7-decimal
                     </p>
-                    <p className="mt-0.5 text-slate-400">
-                      Integer stroop precision
+                    <p className="mt-0.5 text-slate-500">
+                      Exact Stellar precision
                     </p>
                   </div>
                   <div>
-                    <p className="font-mono text-base sm:text-lg font-bold text-white tabular-nums">
+                    <p className="font-mono text-base sm:text-lg font-bold text-slate-900 tabular-nums">
                       100 ops
                     </p>
-                    <p className="mt-0.5 text-slate-400">
-                      Atomic direct bulk payouts
+                    <p className="mt-0.5 text-slate-500">
+                      Atomic bulk payouts
                     </p>
                   </div>
                   <div>
-                    <p className="font-mono text-base sm:text-lg font-bold text-white">
+                    <p className="font-mono text-base sm:text-lg font-bold text-slate-900">
                       Non-custodial
                     </p>
-                    <p className="mt-0.5 text-slate-400">
-                      Varial wallet approval
+                    <p className="mt-0.5 text-slate-500">
+                      You hold signing control
                     </p>
                   </div>
                 </div>
@@ -207,30 +198,29 @@ export default function LandingPage() {
         {/* How It Works */}
         <section
           id="how-it-works"
-          className="border-t border-slate-800/70 py-20 sm:py-24 bg-[#050A18]/60"
+          className="border-t border-slate-200/80 bg-white py-18 sm:py-24"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
-              <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
+              <span className="text-xs font-semibold uppercase tracking-wider text-blue-600">
                 How it works
               </span>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-white">
+              <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
                 Three clear steps from intent to verified settlement
               </h2>
-              <p className="mt-3 text-sm sm:text-base text-slate-400">
+              <p className="mt-3 text-sm sm:text-base text-slate-600">
                 AI prepares structured drafts; OrbitSplit recalculates every
-                stroop deterministically; your wallet holds sole signing
-                authority.
+                amount deterministically; your wallet holds sole approval power.
               </p>
             </div>
 
-            <div className="mt-12 grid gap-6 md:grid-cols-3">
+            <div className="mt-10 grid gap-6 md:grid-cols-3">
               {HOW_IT_WORKS.map((item) => {
                 const Icon = item.icon;
                 return (
                   <div
                     key={item.step}
-                    className="group relative rounded-2xl border border-slate-800/90 bg-[#081024]/85 p-6 transition-all hover:border-slate-700"
+                    className="rounded-2xl border border-slate-200 bg-[#F8FAFC]/70 p-6 transition-all hover:border-slate-300 hover:bg-white hover:shadow-sm"
                   >
                     <div className="flex items-center justify-between">
                       <div
@@ -238,17 +228,17 @@ export default function LandingPage() {
                       >
                         <Icon className="h-5 w-5" />
                       </div>
-                      <span className="font-mono text-xs font-semibold text-slate-500">
+                      <span className="font-mono text-xs font-semibold text-slate-400">
                         STEP {item.step}
                       </span>
                     </div>
-                    <h3 className="mt-5 text-lg font-semibold text-white">
+                    <h3 className="mt-5 text-lg font-semibold text-slate-900">
                       {item.title}
                     </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
                       {item.description}
                     </p>
-                    <p className="mt-4 border-t border-slate-800/80 pt-3 text-xs text-slate-400">
+                    <p className="mt-4 border-t border-slate-200/80 pt-3 text-xs text-slate-500">
                       {item.detail}
                     </p>
                   </div>
@@ -259,51 +249,51 @@ export default function LandingPage() {
         </section>
 
         {/* Features Section */}
-        <section id="features" className="border-t border-slate-800/70 py-20 sm:py-24">
+        <section id="features" className="border-t border-slate-200/80 py-18 sm:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
-              <span className="text-xs font-semibold uppercase tracking-wider text-blue-400">
+              <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
                 Capabilities
               </span>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-white">
+              <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
                 Precision allocation meets programmable Stellar settlement
               </h2>
-              <p className="mt-3 text-sm sm:text-base text-slate-400">
-                Every capability in OrbitSplit is backed by live Testnet
-                infrastructure, Zod validation, and tested smart contracts.
+              <p className="mt-3 text-sm sm:text-base text-slate-600">
+                Designed for treasuries, teams, and grant programs that want
+                spreadsheet simplicity without spreadsheet mistakes.
               </p>
             </div>
 
-            <div className="mt-12 grid gap-6 md:grid-cols-2">
+            <div className="mt-10 grid gap-6 md:grid-cols-2">
               {FEATURES.map((feat) => {
                 const Icon = feat.icon;
                 return (
                   <div
                     key={feat.title}
-                    className={`rounded-2xl border ${feat.border} bg-gradient-to-br ${feat.gradient} bg-[#080F22]/85 p-6 sm:p-7 transition-all hover:border-slate-600/80`}
+                    className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all hover:border-slate-300 hover:shadow-md"
                   >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="inline-flex items-center gap-2.5">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/90">
-                          <Icon className={`h-5 w-5 ${feat.iconColor}`} />
-                        </div>
-                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                          {feat.tag}
-                        </span>
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`flex h-10 w-10 items-center justify-center rounded-xl border ${feat.iconBg}`}
+                      >
+                        <Icon className="h-5 w-5" />
                       </div>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        {feat.tag}
+                      </span>
                     </div>
 
-                    <h3 className="mt-5 text-xl font-semibold text-white">
+                    <h3 className="mt-5 text-xl font-semibold text-slate-900">
                       {feat.title}
                     </h3>
-                    <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
+                    <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
                       {feat.description}
                     </p>
 
-                    <ul className="mt-5 grid gap-2 border-t border-slate-800/80 pt-4 text-xs text-slate-300 sm:grid-cols-3">
+                    <ul className="mt-5 grid gap-2 border-t border-slate-100 pt-4 text-xs text-slate-700 sm:grid-cols-3">
                       {feat.highlights.map((h) => (
                         <li key={h} className="flex items-center gap-1.5">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                           <span>{h}</span>
                         </li>
                       ))}
@@ -316,66 +306,66 @@ export default function LandingPage() {
         </section>
 
         {/* Product Showcase */}
-        <section className="border-t border-slate-800/70 py-20 sm:py-24 bg-[#050A18]/60">
+        <section className="border-t border-slate-200/80 bg-white py-18 sm:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <ProductShowcase />
           </div>
         </section>
 
         {/* Stellar & Soroban Ecosystem Section */}
-        <section id="about" className="border-t border-slate-800/70 py-20 sm:py-24">
+        <section id="about" className="border-t border-slate-200/80 py-18 sm:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid gap-10 lg:grid-cols-12 items-center">
               <div className="lg:col-span-6 min-w-0 space-y-5">
-                <span className="text-xs font-semibold uppercase tracking-wider text-violet-300">
+                <span className="text-xs font-semibold uppercase tracking-wider text-blue-600">
                   Stellar &amp; Soroban Infrastructure
                 </span>
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
                   Built on Stellar, powered by Soroban smart contracts
                 </h2>
-                <p className="text-sm sm:text-base leading-relaxed text-slate-300">
-                  OrbitSplit leverages Stellar&apos;s native payment operations
-                  for fast, low-fee multi-recipient settlement alongside a
-                  dedicated Rust Soroban smart contract for programmable escrow
-                  batches via Stellar Asset Contracts (SAC).
+                <p className="text-sm sm:text-base leading-relaxed text-slate-600">
+                  OrbitSplit pairs Stellar&apos;s native payment operations for
+                  instant multi-recipient payouts with a deployed Rust Soroban
+                  escrow contract for milestone releases, individual claims, and
+                  post-expiry refunds.
                 </p>
 
                 <div className="grid gap-3 sm:grid-cols-2 pt-2 text-xs">
-                  <div className="rounded-xl border border-slate-800 bg-[#081024] p-4 space-y-1">
-                    <div className="flex items-center gap-2 text-cyan-300 font-semibold">
+                  <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-1">
+                    <div className="flex items-center gap-2 text-blue-700 font-semibold">
                       <Coins className="h-4 w-4" />
                       Classic + SAC Assets
                     </div>
-                    <p className="text-slate-400 leading-relaxed">
+                    <p className="text-slate-600 leading-relaxed">
                       Supports native XLM and Circle Testnet USDC with automatic
-                      Horizon trustline validation.
+                      trustline verification.
                     </p>
                   </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#081024] p-4 space-y-1">
-                    <div className="flex items-center gap-2 text-violet-300 font-semibold">
+                  <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-1">
+                    <div className="flex items-center gap-2 text-indigo-700 font-semibold">
                       <ShieldCheck className="h-4 w-4" />
                       Non-Custodial Varial
                     </div>
-                    <p className="text-slate-400 leading-relaxed">
-                      Transactions are simulated via Soroban RPC and signed
-                      exclusively in your Varial wallet.
+                    <p className="text-slate-600 leading-relaxed">
+                      Every transaction is simulated on-chain and signed
+                      exclusively inside your Varial wallet.
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="lg:col-span-6 min-w-0 rounded-2xl border border-slate-800/90 bg-[#080F22]/90 p-5 sm:p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-white">
-                    <Terminal className="h-4 w-4 text-cyan-400" />
+              <div className="lg:col-span-6 min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-900">
+                    <Terminal className="h-4 w-4 text-blue-600" />
                     Verified Stellar Testnet Deployment
                   </span>
-                  <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                     Live on Testnet
                   </span>
                 </div>
 
-                <div className="space-y-3 text-xs">
+                <div className="space-y-2.5 text-xs">
                   <InfoRow
                     label="Network Passphrase"
                     value="Test SDF Network ; September 2015"
@@ -407,11 +397,11 @@ export default function LandingPage() {
         </section>
 
         {/* Final CTA */}
-        <section className="border-t border-slate-800/70 py-20 sm:py-24">
+        <section className="border-t border-slate-200/80 bg-white py-18 sm:py-24">
           <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-            <div className="relative overflow-hidden rounded-3xl border border-blue-500/30 bg-gradient-to-br from-[#0D1A3B] via-[#091229] to-[#121132] px-6 py-14 sm:px-12 text-center shadow-2xl shadow-black/50">
+            <div className="rounded-3xl border border-slate-800 bg-slate-900 px-6 py-14 sm:px-12 text-center shadow-xl shadow-slate-900/15">
               <div className="mx-auto max-w-2xl space-y-5">
-                <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-300">
+                <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-200">
                   <Layers className="h-3.5 w-3.5" />
                   Ready on Stellar Testnet
                 </div>
@@ -419,21 +409,21 @@ export default function LandingPage() {
                   Your next distribution starts here.
                 </h2>
                 <p className="text-sm sm:text-base text-slate-300">
-                  Launch the OrbitSplit workspace to parse allocations with AI,
-                  verify recipients on Horizon, and settle via Direct or Soroban
-                  Escrow payouts.
+                  Open OrbitSplit to prepare allocations with AI, validate
+                  every recipient, and settle via Direct or Soroban Escrow
+                  batches.
                 </p>
                 <div className="pt-2 flex flex-wrap justify-center gap-3">
                   <Link
                     href="/app"
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 px-7 py-3.5 text-sm font-semibold text-white shadow-xl shadow-blue-950/60 transition-all hover:from-blue-500 hover:to-cyan-400"
+                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-950/50 transition-all hover:bg-blue-500"
                   >
                     Launch OrbitSplit
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <Link
                     href="/create"
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/70 px-6 py-3.5 text-sm font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition-colors"
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-6 py-3.5 text-sm font-semibold text-slate-100 hover:bg-slate-700 transition-colors"
                   >
                     Create Distribution
                   </Link>
@@ -445,51 +435,51 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-800/80 bg-[#040712] py-12">
+      <footer className="border-t border-slate-200 bg-[#F8FAFC] py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-12">
             <div className="md:col-span-5 space-y-3">
               <Link href="/" className="inline-flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-cyan-400">
-                  <Orbit className="h-4 w-4 text-slate-950" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600">
+                  <Orbit className="h-4 w-4 text-white" />
                 </div>
-                <span className="text-base font-bold text-white">
+                <span className="text-base font-bold text-slate-900">
                   OrbitSplit
                 </span>
               </Link>
-              <p className="text-xs leading-relaxed text-slate-400 max-w-sm">
+              <p className="text-xs leading-relaxed text-slate-500 max-w-sm">
                 AI-assisted payment allocation, atomic bulk distribution, and
                 programmable Soroban escrow built on Stellar Testnet.
               </p>
             </div>
 
             <div className="md:col-span-4 space-y-2.5 text-xs">
-              <p className="font-semibold uppercase tracking-wider text-slate-300">
+              <p className="font-semibold uppercase tracking-wider text-slate-800">
                 Application
               </p>
-              <ul className="grid grid-cols-2 gap-2 text-slate-400">
+              <ul className="grid grid-cols-2 gap-2 text-slate-600">
                 <li>
-                  <Link href="/app" className="hover:text-white">
+                  <Link href="/app" className="hover:text-slate-900">
                     Dashboard
                   </Link>
                 </li>
                 <li>
-                  <Link href="/create" className="hover:text-white">
+                  <Link href="/create" className="hover:text-slate-900">
                     Create Distribution
                   </Link>
                 </li>
                 <li>
-                  <Link href="/escrow" className="hover:text-white">
+                  <Link href="/escrow" className="hover:text-slate-900">
                     Escrow Console
                   </Link>
                 </li>
                 <li>
-                  <Link href="/history" className="hover:text-white">
+                  <Link href="/history" className="hover:text-slate-900">
                     Transaction History
                   </Link>
                 </li>
                 <li>
-                  <Link href="/recipients" className="hover:text-white">
+                  <Link href="/recipients" className="hover:text-slate-900">
                     Address Book
                   </Link>
                 </li>
@@ -497,16 +487,16 @@ export default function LandingPage() {
             </div>
 
             <div className="md:col-span-3 space-y-2.5 text-xs">
-              <p className="font-semibold uppercase tracking-wider text-slate-300">
+              <p className="font-semibold uppercase tracking-wider text-slate-800">
                 Resources
               </p>
-              <ul className="space-y-2 text-slate-400">
+              <ul className="space-y-2 text-slate-600">
                 <li>
                   <a
                     href="https://github.com/roobie001/OrbitSplit"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 hover:text-white"
+                    className="inline-flex items-center gap-1.5 hover:text-slate-900"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -524,7 +514,7 @@ export default function LandingPage() {
                     href={`https://stellar.expert/explorer/testnet/contract/${encodeURIComponent(escrowContractId)}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 hover:text-white"
+                    className="inline-flex items-center gap-1.5 hover:text-slate-900"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     Testnet Escrow Contract
@@ -534,7 +524,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="mt-10 border-t border-slate-800/80 pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px] text-slate-500">
+          <div className="mt-10 border-t border-slate-200 pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px] text-slate-500">
             <p>
               Stellar Testnet prototype only — no mainnet assets or real-money
               settlement. Soroban escrow contract is untested by third-party
@@ -560,21 +550,21 @@ function InfoRow({
   href?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-slate-800/80 bg-[#050916]/80 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-3">
-      <span className="text-slate-400 shrink-0">{label}</span>
+    <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-3">
+      <span className="text-slate-500 shrink-0">{label}</span>
       {href ? (
         <a
           href={href}
           target="_blank"
           rel="noreferrer"
-          className="min-w-0 inline-flex items-center gap-1.5 font-mono text-cyan-300 hover:text-cyan-200"
+          className="min-w-0 inline-flex items-center gap-1.5 font-mono text-blue-700 hover:text-blue-800"
         >
           <span className="truncate">{value}</span>
           <ExternalLink className="h-3 w-3 shrink-0" />
         </a>
       ) : (
         <span
-          className={`min-w-0 text-slate-200 truncate ${mono ? "font-mono" : "font-medium"}`}
+          className={`min-w-0 text-slate-900 truncate ${mono ? "font-mono" : "font-medium"}`}
         >
           {value}
         </span>
