@@ -20,7 +20,8 @@ import { getExplorerTxUrl } from "@/lib/stellar/config";
 import { formatDateTime, shortenAddress } from "@/lib/utils";
 
 export function HistoryView() {
-  const { address } = useWallet();
+  const { address, connected, authenticated, authenticating, connect, authenticate } =
+    useWallet();
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -29,40 +30,66 @@ export function HistoryView() {
   const [verifyMessage, setVerifyMessage] = useState<string | null>(null);
 
   const loadHistory = useCallback(async () => {
+    if (!authenticated || !address) {
+      setTransactions([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const qs = address ? `?wallet=${encodeURIComponent(address)}` : "";
-      const res = await fetch(`/api/transactions${qs}`, { cache: "no-store" });
+      const res = await fetch(
+        `/api/transactions?wallet=${encodeURIComponent(address)}`,
+        { cache: "no-store" }
+      );
       if (res.ok) {
         const data = (await res.json()) as {
           transactions: TransactionRecord[];
         };
         setTransactions(data.transactions || []);
+      } else {
+        setTransactions([]);
       }
     } finally {
       setLoading(false);
     }
-  }, [address]);
+  }, [address, authenticated]);
 
   useEffect(() => {
     let active = true;
-    const qs = address ? `?wallet=${encodeURIComponent(address)}` : "";
-    fetch(`/api/transactions${qs}`, { cache: "no-store" })
-      .then(async (res) => {
-        if (!active || !res.ok) return;
+    const load = async () => {
+      if (!authenticated || !address) {
+        if (active) {
+          setTransactions([]);
+          setLoading(false);
+        }
+        return;
+      }
+      if (active) setLoading(true);
+      try {
+        const res = await fetch(
+          `/api/transactions?wallet=${encodeURIComponent(address)}`,
+          { cache: "no-store" }
+        );
+        if (!active) return;
+        if (!res.ok) {
+          setTransactions([]);
+          return;
+        }
         const data = (await res.json()) as {
           transactions: TransactionRecord[];
         };
         if (active) setTransactions(data.transactions || []);
-      })
-      .catch(() => {})
-      .finally(() => {
+      } catch {
+        // non-fatal
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+    void load();
     return () => {
       active = false;
     };
-  }, [address]);
+  }, [address, authenticated]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -150,18 +177,33 @@ export function HistoryView() {
             Horizon verification and Stellar Explorer links.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void loadHistory()}
-          disabled={loading}
-          className="self-start"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-          />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2 self-start">
+          {!connected ? (
+            <Button size="sm" onClick={() => void connect()}>
+              Connect Varial
+            </Button>
+          ) : !authenticated ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void authenticate()}
+              disabled={authenticating}
+            >
+              {authenticating ? "Verifying..." : "Verify Session"}
+            </Button>
+          ) : null}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void loadHistory()}
+            disabled={loading}
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       <Card>

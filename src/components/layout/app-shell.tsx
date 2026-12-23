@@ -44,6 +44,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     installed,
     connected,
+    authenticated,
+    authenticating,
     address,
     network,
     networkMismatch,
@@ -53,6 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     error,
     connect,
     disconnect,
+    authenticate,
     refreshBalances,
     clearError,
   } = useWallet();
@@ -345,6 +348,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       disabled={fundingTestnet}
                     >
                       {fundingTestnet ? "Funding..." : "Fund Testnet XLM"}
+                    </Button>
+                  )}
+
+                  {!authenticated && !networkMismatch && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void authenticate()}
+                      disabled={authenticating}
+                    >
+                      {authenticating ? "Verifying..." : "Verify Session"}
                     </Button>
                   )}
 

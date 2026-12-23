@@ -88,10 +88,12 @@ export function CreateDistributionView() {
 
   const {
     connected,
+    authenticated,
     address,
     balances,
     networkMismatch,
     connect,
+    authenticate,
     refreshBalances,
   } = useWallet();
 
@@ -166,20 +168,34 @@ export function CreateDistributionView() {
 
   useEffect(() => {
     let active = true;
-    const qs = address ? `?wallet=${encodeURIComponent(address)}` : "";
-    fetch(`/api/recipients${qs}`, { cache: "no-store" })
-      .then(async (res) => {
-        if (!active || !res.ok) return;
+    const load = async () => {
+      if (!authenticated || !address) {
+        if (active) setSavedRecipients([]);
+        return;
+      }
+      try {
+        const res = await fetch(
+          `/api/recipients?wallet=${encodeURIComponent(address)}`,
+          { cache: "no-store" }
+        );
+        if (!active) return;
+        if (!res.ok) {
+          setSavedRecipients([]);
+          return;
+        }
         const data = (await res.json()) as {
           recipients: SavedRecipientRecord[];
         };
         if (active) setSavedRecipients(data.recipients || []);
-      })
-      .catch(() => {});
+      } catch {
+        // non-fatal
+      }
+    };
+    void load();
     return () => {
       active = false;
     };
-  }, [address]);
+  }, [address, authenticated]);
 
   const availableBalance = useMemo(() => {
     if (!connected || !balances) return null;
@@ -397,6 +413,16 @@ export function CreateDistributionView() {
     let distributionId = "";
 
     try {
+      if (!authenticated) {
+        setExecStage("Verifying wallet ownership session...");
+        const verified = await authenticate();
+        if (!verified) {
+          throw new Error(
+            "Wallet session verification is required before creating and recording a distribution."
+          );
+        }
+      }
+
       setExecStage("Saving distribution draft...");
       const createRes = await fetch("/api/distributions", {
         method: "POST",

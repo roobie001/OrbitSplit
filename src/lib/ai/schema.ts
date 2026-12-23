@@ -17,24 +17,57 @@ export const ParseDistributionRequestSchema = z.object({
     .optional(),
 });
 
+const OptionalNullableText = z
+  .union([z.string(), z.number()])
+  .nullish()
+  .transform((value) => {
+    if (value === null || value === undefined) return undefined;
+    const trimmed = String(value).trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  });
+
 export const AiRecipientSchema = z.object({
-  name: z.string().trim().min(1),
-  address: z.string().trim().optional().default(""),
-  amount: z.union([z.string(), z.number()]).optional(),
-  percentage: z.union([z.string(), z.number()]).optional(),
+  name: z
+    .string()
+    .nullish()
+    .transform((value) => (value ? value.trim() : "")),
+  address: z
+    .string()
+    .nullish()
+    .transform((value) => (value ? value.trim() : "")),
+  amount: OptionalNullableText,
+  percentage: OptionalNullableText,
 });
 
 export const AiDistributionResponseSchema = z.object({
-  title: z.string().trim().optional().default("Untitled Distribution"),
+  title: z
+    .string()
+    .nullish()
+    .transform((value) => {
+      const trimmed = value?.trim();
+      return trimmed && trimmed.length > 0 ? trimmed : "Untitled Distribution";
+    }),
   asset: z.enum(["USDC", "XLM"]).default("USDC"),
-  totalAmount: z.union([z.string(), z.number()]).nullable().optional(),
+  totalAmount: OptionalNullableText.transform((value) => value ?? null),
   allocationMethod: z.enum(["fixed", "percentage"]),
-  paymentModeSuggestion: z.enum(["direct", "escrow"]).nullable().optional(),
+  paymentModeSuggestion: z.enum(["direct", "escrow"]).nullish().default(null),
   recipients: z.array(AiRecipientSchema).min(1),
-  missingInfo: z.array(z.string()).optional().default([]),
-  conflicts: z.array(z.string()).optional().default([]),
-  clarificationQuestions: z.array(z.string()).optional().default([]),
-  explanation: z.string().trim().optional().default(""),
+  missingInfo: z
+    .array(z.string())
+    .nullish()
+    .transform((value) => value ?? []),
+  conflicts: z
+    .array(z.string())
+    .nullish()
+    .transform((value) => value ?? []),
+  clarificationQuestions: z
+    .array(z.string())
+    .nullish()
+    .transform((value) => value ?? []),
+  explanation: z
+    .string()
+    .nullish()
+    .transform((value) => (value ? value.trim() : "")),
 });
 
 export type ParseDistributionRequest = z.infer<

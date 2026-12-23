@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isValidStellarPublicKey } from "@/lib/allocation/engine";
+import {
+  OwnershipError,
+  requireAuthenticatedWallet,
+} from "@/lib/auth/session";
 import { listTransactions, recordTransaction } from "@/lib/db/repository";
 
 const RecordTransactionSchema = z.object({
@@ -27,10 +31,19 @@ const RecordTransactionSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const wallet = request.nextUrl.searchParams.get("wallet");
-    const transactions = await listTransactions(wallet);
+    const requestedWallet = request.nextUrl.searchParams.get("wallet");
+    const auth = await requireAuthenticatedWallet(request, requestedWallet);
+    if (!auth.ok) return auth.response;
+
+    const transactions = await listTransactions(auth.wallet);
     return NextResponse.json({ transactions });
   } catch (err) {
+    if (err instanceof OwnershipError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusCode }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to list transactions." },
       { status: 500 }
@@ -49,9 +62,24 @@ export async function POST(request: Request) {
       );
     }
 
-    const transaction = await recordTransaction(parsed.data);
+    const auth = await requireAuthenticatedWallet(
+      request,
+      parsed.data.ownerWallet
+    );
+    if (!auth.ok) return auth.response;
+
+    const transaction = await recordTransaction({
+      ...parsed.data,
+      ownerWallet: auth.wallet,
+    });
     return NextResponse.json({ transaction }, { status: 201 });
   } catch (err) {
+    if (err instanceof OwnershipError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusCode }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to record transaction." },
       { status: 500 }

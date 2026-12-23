@@ -29,7 +29,8 @@ OrbitSplit combines natural-language intent parsing with **integer-stroop determ
 
 ## Product Features
 
-- **Dashboard (`/`):** Live Testnet KPIs (total distributed, distribution count, active distributions, pending escrow), quick-launch actions, recent verified transactions, and infrastructure health status.
+- **Public Landing Page (`/`):** Product overview, interactive showcase preview, how-it-works guide, and navigation into the app (`/app`).
+- **Dashboard (`/app`):** Live Testnet KPIs (total distributed, distribution count, active distributions, pending escrow), quick-launch actions, recent verified transactions, and infrastructure health status.
 - **Create Distribution (`/create`):**
   - **AI-Assisted Mode:** Natural-language parser (e.g. *"Distribute 5,000 USDC among five contributors..."*) returning Zod-validated JSON with missing-info and conflict detection. Never fabricates Stellar addresses.
   - **Manual Builder:** Add/remove recipients, pick from the saved Address Book, select `USDC` or `XLM`, switch between **Percentage (%)** and **Fixed Amount**, and choose **Direct** or **Escrow** mode.
@@ -44,18 +45,18 @@ OrbitSplit combines natural-language intent parsing with **integer-stroop determ
 ## Technical Architecture
 
 ```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│ Next.js App Router (TypeScript + Tailwind CSS v4 + Lucide Icons)        │
-│  / (Dashboard) · /create · /escrow · /history · /recipients             │
-└───────────────┬─────────────────────────────┬───────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────┐
+│ Next.js App Router (TypeScript + Tailwind CSS v4 + Lucide Icons)           │
+│ / (Landing) · /app (Dashboard) · /create · /escrow · /history · /recipients│
+└───────────────┬─────────────────────────────┬──────────────────────────────┘
                 │                             │
       Varial Wallet SDK              Next.js Route Handlers
-   (@stellar/varial-sdk v7)         (/api/ai, /api/distributions,
+   (@stellar/varial-sdk v7)         (/api/auth, /api/ai, /api/distributions,
     Non-custodial signing            /api/transactions, /api/escrow,
                 │                    /api/recipients, /api/health)
                 ▼                             │
 ┌──────────────────────────────┐              ▼
-│ @stellar/stellar-sdk v17.5.0 │    ┌─────────────────────────────────────┐
+│ @stellar/stellar-sdk v15.1.0 │    ┌─────────────────────────────────────┐
 │ • Horizon Direct Bulk Payouts│    │ Server Services                     │
 │ • Soroban RPC Contract Calls │    │ • Provider-independent AI Parser    │
 └───────┬──────────────┬───────┘    │   (OpenAI / Gemini / Anthropic)     │
@@ -100,7 +101,7 @@ Located in `contracts/orbitsplit-escrow/`:
 
 ## Verified Stellar Testnet Deployment & Transactions
 
-All hashes below were executed and confirmed on **Stellar Testnet** during verification:
+All hashes below were executed and confirmed on **Stellar Testnet** during verification (the automated E2E suite uses Friendbot-funded ephemeral accounts executing **XLM** direct bulk payments and **XLM SAC** Soroban escrow; classic **USDC** trustline preflight and allocation math are unit-tested but not part of the automated Friendbot E2E run because Friendbot funds XLM only):
 
 - **Deployed Escrow Contract ID:** `CA5LMNJNMWR5E6TIDQMU27F2JLQCJZQXBVFT26ENHOJ5HKQIJQC7OMOZ`
 - **WASM Hash:** `1fd89875c55e3afabd2605ae245df4e24d794fbdc41777e00846be483116cc82`
@@ -127,6 +128,7 @@ cp .env.example .env.local
 Configure:
 - **Stellar Testnet (public):** Pre-filled in `.env.example`, including the deployed `NEXT_PUBLIC_ESCROW_CONTRACT_ID`.
 - **Supabase (optional for local dev, recommended for production):** Create a Supabase project, run `supabase/migrations/0001_orbitsplit_schema.sql`, and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. When omitted, OrbitSplit falls back to a local `.orbitsplit-local-db.json` store and surfaces `"Local Dev Store"` in the Dashboard health panel.
+- **Session Auth (`AUTH_SECRET`):** Set `AUTH_SECRET` (e.g. `openssl rand -hex 32`) to sign Stellar wallet-challenge tokens and `HttpOnly` ownership session cookies. Wallet ownership is proven via a zero-fee SEP-10-style Stellar challenge transaction signed in Varial before accessing user-owned records.
 - **AI Assistant (optional):** Set `AI_API_KEY` (and optionally `AI_PROVIDER=openai|gemini|anthropic|openai-compatible`, `AI_MODEL`, `AI_BASE_URL`). Manual creation works even when `AI_API_KEY` is unset.
 
 ---

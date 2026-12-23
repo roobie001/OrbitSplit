@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   AIConfigurationError,
+  AIResponseValidationError,
   createAIParserProvider,
   isAIConfigured,
 } from "@/lib/ai/provider";
@@ -15,7 +16,16 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
+
     const validation = ParseDistributionRequestSchema.safeParse(body);
 
     if (!validation.success) {
@@ -47,6 +57,16 @@ export async function POST(request: Request) {
       );
     }
 
+    if (err instanceof AIResponseValidationError) {
+      return NextResponse.json(
+        {
+          configured: isAIConfigured(),
+          error: err.message,
+        },
+        { status: err.statusCode }
+      );
+    }
+
     return NextResponse.json(
       {
         configured: isAIConfigured(),
@@ -55,7 +75,7 @@ export async function POST(request: Request) {
             ? err.message
             : "Failed to parse distribution instruction.",
       },
-      { status: 500 }
+      { status: 502 }
     );
   }
 }

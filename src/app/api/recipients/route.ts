@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isValidStellarPublicKey } from "@/lib/allocation/engine";
 import {
+  OwnershipError,
+  requireAuthenticatedWallet,
+} from "@/lib/auth/session";
+import {
   deleteSavedRecipient,
   listSavedRecipients,
   upsertSavedRecipient,
@@ -21,10 +25,19 @@ const CreateRecipientSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const wallet = request.nextUrl.searchParams.get("wallet");
-    const recipients = await listSavedRecipients(wallet);
+    const requestedWallet = request.nextUrl.searchParams.get("wallet");
+    const auth = await requireAuthenticatedWallet(request, requestedWallet);
+    if (!auth.ok) return auth.response;
+
+    const recipients = await listSavedRecipients(auth.wallet);
     return NextResponse.json({ recipients });
   } catch (err) {
+    if (err instanceof OwnershipError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusCode }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to load recipients." },
       { status: 500 }
@@ -43,9 +56,24 @@ export async function POST(request: Request) {
       );
     }
 
-    const recipient = await upsertSavedRecipient(parsed.data);
+    const auth = await requireAuthenticatedWallet(
+      request,
+      parsed.data.ownerWallet
+    );
+    if (!auth.ok) return auth.response;
+
+    const recipient = await upsertSavedRecipient({
+      ...parsed.data,
+      ownerWallet: auth.wallet,
+    });
     return NextResponse.json({ recipient }, { status: 201 });
   } catch (err) {
+    if (err instanceof OwnershipError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusCode }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to save recipient." },
       { status: 500 }
@@ -55,13 +83,36 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const auth = await requireAuthenticatedWallet(request);
+    if (!auth.ok) return auth.response;
+
     const id = request.nextUrl.searchParams.get("id");
     if (!id) {
       return NextResponse.json({ error: "Missing recipient id." }, { status: 400 });
     }
-    await deleteSavedRecipient(id);
+
+    const result = await deleteSavedRecipient(id, auth.wallet);
+    if (result === "not_found") {
+      return NextResponse.json(
+        { error: "Recipient not found." },
+        { status: 404 }
+      );
+    }
+    if (result === "forbidden") {
+      return NextResponse.json(
+        { error: "Forbidden: you cannot delete another wallet's recipient." },
+        { status: 403 }
+      );
+    }
+
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    if (err instanceof OwnershipError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusCode }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to delete recipient." },
       { status: 500 }

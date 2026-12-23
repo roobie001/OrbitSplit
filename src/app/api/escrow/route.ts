@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isValidStellarPublicKey } from "@/lib/allocation/engine";
 import {
+  OwnershipError,
+  requireAuthenticatedWallet,
+} from "@/lib/auth/session";
+import {
   listEscrowBatches,
   upsertEscrowBatchRecord,
 } from "@/lib/db/repository";
@@ -35,10 +39,19 @@ const UpsertEscrowSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const wallet = request.nextUrl.searchParams.get("wallet");
-    const batches = await listEscrowBatches(wallet);
+    const requestedWallet = request.nextUrl.searchParams.get("wallet");
+    const auth = await requireAuthenticatedWallet(request, requestedWallet);
+    if (!auth.ok) return auth.response;
+
+    const batches = await listEscrowBatches(auth.wallet);
     return NextResponse.json({ batches });
   } catch (err) {
+    if (err instanceof OwnershipError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusCode }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to list escrow batches." },
       { status: 500 }
@@ -57,9 +70,24 @@ export async function POST(request: Request) {
       );
     }
 
-    const batch = await upsertEscrowBatchRecord(parsed.data);
+    const auth = await requireAuthenticatedWallet(
+      request,
+      parsed.data.ownerWallet
+    );
+    if (!auth.ok) return auth.response;
+
+    const batch = await upsertEscrowBatchRecord({
+      ...parsed.data,
+      ownerWallet: auth.wallet,
+    });
     return NextResponse.json({ batch }, { status: 201 });
   } catch (err) {
+    if (err instanceof OwnershipError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusCode }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to store escrow batch." },
       { status: 500 }

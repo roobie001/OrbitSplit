@@ -50,8 +50,14 @@ export function EscrowView() {
   const searchParams = useSearchParams();
   const initialBatchId = searchParams.get("batchId") || "";
 
-  const { connected, address, networkMismatch, connect, refreshBalances } =
-    useWallet();
+  const {
+    connected,
+    authenticated,
+    address,
+    networkMismatch,
+    connect,
+    refreshBalances,
+  } = useWallet();
 
   const [trackedBatches, setTrackedBatches] = useState<EscrowBatchRecord[]>([]);
   const [batchIdInput, setBatchIdInput] = useState(initialBatchId);
@@ -72,19 +78,29 @@ export function EscrowView() {
   const contractId = STELLAR_CONFIG.escrowContractId;
 
   const loadTrackedBatches = useCallback(async () => {
+    if (!authenticated || !address) {
+      setTrackedBatches([]);
+      setLoadingList(false);
+      return;
+    }
     setLoadingList(true);
     try {
-      const res = await fetch("/api/escrow", { cache: "no-store" });
+      const res = await fetch(
+        `/api/escrow?wallet=${encodeURIComponent(address)}`,
+        { cache: "no-store" }
+      );
       if (res.ok) {
         const data = (await res.json()) as { batches: EscrowBatchRecord[] };
         setTrackedBatches(data.batches || []);
+      } else {
+        setTrackedBatches([]);
       }
     } catch {
       // non-fatal
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [address, authenticated]);
 
   const inspectBatchOnChain = useCallback(
     async (idToInspect: number) => {
@@ -105,27 +121,29 @@ export function EscrowView() {
         setBatchIdInput(String(idToInspect));
         setNowSec(Math.floor(Date.now() / 1000));
 
-        await fetch("/api/escrow", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contractId: onChain.contractId,
-            batchId: onChain.batchId,
-            ownerWallet: onChain.owner,
-            tokenAddress: onChain.token,
-            assetCode:
-              onChain.token === STELLAR_CONFIG.usdcSacAddress ? "USDC" : "XLM",
-            label: onChain.label || `Batch #${onChain.batchId}`,
-            totalFundedStroops: onChain.totalFundedStroops.toString(),
-            claimedStroops: onChain.totalClaimedStroops.toString(),
-            refundedStroops: onChain.totalRefundedStroops.toString(),
-            status: onChain.lifecycle,
-            expiryTimestamp: new Date(
-              onChain.expiryTimestamp * 1000
-            ).toISOString(),
-          }),
-        }).catch(() => {});
-        await loadTrackedBatches();
+        if (authenticated && address && onChain.owner === address) {
+          await fetch("/api/escrow", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contractId: onChain.contractId,
+              batchId: onChain.batchId,
+              ownerWallet: onChain.owner,
+              tokenAddress: onChain.token,
+              assetCode:
+                onChain.token === STELLAR_CONFIG.usdcSacAddress ? "USDC" : "XLM",
+              label: onChain.label || `Batch #${onChain.batchId}`,
+              totalFundedStroops: onChain.totalFundedStroops.toString(),
+              claimedStroops: onChain.totalClaimedStroops.toString(),
+              refundedStroops: onChain.totalRefundedStroops.toString(),
+              status: onChain.lifecycle,
+              expiryTimestamp: new Date(
+                onChain.expiryTimestamp * 1000
+              ).toISOString(),
+            }),
+          }).catch(() => {});
+          await loadTrackedBatches();
+        }
       } catch (err) {
         setError(
           err instanceof Error
@@ -136,7 +154,7 @@ export function EscrowView() {
         setLoadingOnChain(false);
       }
     },
-    [address, contractId, loadTrackedBatches]
+    [address, authenticated, contractId, loadTrackedBatches]
   );
 
   useEffect(() => {
@@ -145,16 +163,34 @@ export function EscrowView() {
     const timer = setInterval(updateClock, 15000);
     const initTimer = setTimeout(updateClock, 0);
 
-    fetch("/api/escrow", { cache: "no-store" })
-      .then(async (res) => {
-        if (!active || !res.ok) return;
+    const loadTracked = async () => {
+      if (!authenticated || !address) {
+        if (active) {
+          setTrackedBatches([]);
+          setLoadingList(false);
+        }
+        return;
+      }
+      if (active) setLoadingList(true);
+      try {
+        const res = await fetch(
+          `/api/escrow?wallet=${encodeURIComponent(address)}`,
+          { cache: "no-store" }
+        );
+        if (!active) return;
+        if (!res.ok) {
+          setTrackedBatches([]);
+          return;
+        }
         const data = (await res.json()) as { batches: EscrowBatchRecord[] };
         if (active) setTrackedBatches(data.batches || []);
-      })
-      .catch(() => {})
-      .finally(() => {
+      } catch {
+        // non-fatal
+      } finally {
         if (active) setLoadingList(false);
-      });
+      }
+    };
+    void loadTracked();
 
     if (initialBatchId && /^\d+$/.test(initialBatchId) && contractId) {
       fetchOnChainEscrowBatch(Number(initialBatchId), {
@@ -182,7 +218,7 @@ export function EscrowView() {
       clearInterval(timer);
       clearTimeout(initTimer);
     };
-  }, [address, contractId, initialBatchId]);
+  }, [address, authenticated, contractId, initialBatchId]);
 
   const handleLookupSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,30 +283,32 @@ export function EscrowView() {
       const assetCode =
         activeBatch.token === STELLAR_CONFIG.usdcSacAddress ? "USDC" : "XLM";
 
-      await fetch("/api/transactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          distributionTitle:
-            activeBatch.label || `Escrow Batch #${activeBatch.batchId}`,
-          ownerWallet: address,
-          txHash: submission.txHash,
-          txType,
-          assetCode,
-          totalAmount: amountDisplay,
-          recipientCount:
-            action === "claim" ? 1 : activeBatch.recipientCount,
-          status:
-            submission.confirmed && submission.successful
-              ? "confirmed"
-              : "failed",
-          ledger: submission.ledger ?? null,
-          verifiedAt:
-            submission.confirmed && submission.successful
-              ? new Date().toISOString()
-              : null,
-        }),
-      });
+      if (authenticated) {
+        await fetch("/api/transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            distributionTitle:
+              activeBatch.label || `Escrow Batch #${activeBatch.batchId}`,
+            ownerWallet: address,
+            txHash: submission.txHash,
+            txType,
+            assetCode,
+            totalAmount: amountDisplay,
+            recipientCount:
+              action === "claim" ? 1 : activeBatch.recipientCount,
+            status:
+              submission.confirmed && submission.successful
+                ? "confirmed"
+                : "failed",
+            ledger: submission.ledger ?? null,
+            verifiedAt:
+              submission.confirmed && submission.successful
+                ? new Date().toISOString()
+                : null,
+          }),
+        }).catch(() => {});
+      }
 
       if (!submission.confirmed || !submission.successful) {
         throw new Error(submission.error || "Soroban transaction failed.");

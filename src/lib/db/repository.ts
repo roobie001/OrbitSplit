@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { formatStroops } from "@/lib/allocation/money";
+import { OwnershipError } from "@/lib/auth/session";
 import type {
   DashboardSnapshot,
   DistributionRecipientRecord,
@@ -22,7 +23,20 @@ interface LocalStoreData {
   escrowBatches: EscrowBatchRecord[];
 }
 
-const LOCAL_STORE_PATH = path.join(process.cwd(), ".orbitsplit-local-db.json");
+function getLocalStorePath(): string {
+  return (
+    process.env.ORBITSPLIT_LOCAL_DB_PATH?.trim() ||
+    path.join(process.cwd(), ".orbitsplit-local-db.json")
+  );
+}
+
+function assertOwnerWallet(ownerWallet?: string | null): string {
+  const clean = ownerWallet?.trim();
+  if (!clean) {
+    throw new OwnershipError("Authenticated owner wallet is required.", 401);
+  }
+  return clean;
+}
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(
@@ -42,7 +56,7 @@ function getSupabaseAdmin(): SupabaseClient | null {
 
 async function readLocalStore(): Promise<LocalStoreData> {
   try {
-    const raw = await fs.readFile(LOCAL_STORE_PATH, "utf8");
+    const raw = await fs.readFile(/*turbopackIgnore: true*/ getLocalStorePath(), "utf8");
     const parsed = JSON.parse(raw) as Partial<LocalStoreData>;
     return {
       recipients: parsed.recipients || [],
@@ -61,7 +75,11 @@ async function readLocalStore(): Promise<LocalStoreData> {
 }
 
 async function writeLocalStore(data: LocalStoreData): Promise<void> {
-  await fs.writeFile(LOCAL_STORE_PATH, JSON.stringify(data, null, 2), "utf8");
+  await fs.writeFile(
+    /*turbopackIgnore: true*/ getLocalStorePath(),
+    JSON.stringify(data, null, 2),
+    "utf8"
+  );
 }
 
 function mapSupabaseDistribution(row: Record<string, unknown>): DistributionRecord {
@@ -156,18 +174,16 @@ function mapSupabaseEscrow(row: Record<string, unknown>): EscrowBatchRecord {
 }
 
 export async function listSavedRecipients(
-  ownerWallet?: string | null
+  ownerWallet: string
 ): Promise<SavedRecipientRecord[]> {
+  const owner = assertOwnerWallet(ownerWallet);
   const supabase = getSupabaseAdmin();
   if (supabase) {
-    let query = supabase
+    const { data, error } = await supabase
       .from("recipients")
       .select("*")
+      .eq("owner_wallet", owner)
       .order("created_at", { ascending: false });
-    if (ownerWallet) {
-      query = query.eq("owner_wallet", ownerWallet);
-    }
-    const { data, error } = await query;
     if (error) throw new Error(error.message);
     return (data || []).map((r) => ({
       id: String(r.id),
@@ -182,9 +198,7 @@ export async function listSavedRecipients(
   }
 
   const store = await readLocalStore();
-  return ownerWallet
-    ? store.recipients.filter((r) => r.ownerWallet === ownerWallet)
-    : store.recipients;
+  return store.recipients.filter((r) => r.ownerWallet === owner);
 }
 
 export async function upsertSavedRecipient(input: {
@@ -257,16 +271,41 @@ export async function upsertSavedRecipient(input: {
   return record;
 }
 
-export async function deleteSavedRecipient(id: string): Promise<void> {
+export async function deleteSavedRecipient(
+  id: string,
+  ownerWallet: string
+): Promise<"deleted" | "not_found" | "forbidden"> {
+  const owner = assertOwnerWallet(ownerWallet);
   const supabase = getSupabaseAdmin();
   if (supabase) {
-    const { error } = await supabase.from("recipients").delete().eq("id", id);
+    const { data: existing, error: fetchErr } = await supabase
+      .from("recipients")
+      .select("id, owner_wallet")
+      .eq("id", id)
+      .maybeSingle();
+    if (fetchErr) throw new Error(fetchErr.message);
+    if (!existing) return "not_found";
+    if (String(existing.owner_wallet) !== owner) return "forbidden";
+
+    const { error } = await supabase
+      .from("recipients")
+      .delete()
+      .eq("id", id)
+      .eq("owner_wallet", owner);
     if (error) throw new Error(error.message);
-    return;
+    return "deleted";
   }
+
   const store = await readLocalStore();
-  store.recipients = store.recipients.filter((r) => r.id !== id);
+  const existing = store.recipients.find((r) => r.id === id);
+  if (!existing) return "not_found";
+  if (existing.ownerWallet !== owner) return "forbidden";
+
+  store.recipients = store.recipients.filter(
+    (r) => !(r.id === id && r.ownerWallet === owner)
+  );
   await writeLocalStore(store);
+  return "deleted";
 }
 
 export async function createDistributionRecord(input: {
@@ -300,6 +339,11 @@ export async function createDistributionRecord(input: {
         .eq("idempotency_key", input.idempotencyKey)
         .maybeSingle();
       if (existing) {
+        if (String(existing.owner_wallet) !== input.ownerWallet) {
+          throw new OwnershipError(
+            "Forbidden: distribution idempotency key belongs to another wallet."
+          );
+        }
         return mapSupabaseDistribution(existing as Record<string, unknown>);
       }
     }
@@ -361,7 +405,14 @@ export async function createDistributionRecord(input: {
     const existing = store.distributions.find(
       (d) => d.idempotencyKey === input.idempotencyKey
     );
-    if (existing) return existing;
+    if (existing) {
+      if (existing.ownerWallet !== input.ownerWallet) {
+        throw new OwnershipError(
+          "Forbidden: distribution idempotency key belongs to another wallet."
+        );
+      }
+      return existing;
+    }
   }
 
   const distId = crypto.randomUUID();
@@ -409,15 +460,32 @@ export async function createDistributionRecord(input: {
 
 export async function updateDistributionStatus(
   id: string,
+  ownerWallet: string,
   patch: {
     status?: DistributionStatus;
     txHash?: string | null;
     escrowBatchId?: number | null;
     errorMessage?: string | null;
   }
-): Promise<DistributionRecord | null> {
+): Promise<
+  | { status: "ok"; distribution: DistributionRecord }
+  | { status: "not_found" }
+  | { status: "forbidden" }
+> {
+  const owner = assertOwnerWallet(ownerWallet);
   const supabase = getSupabaseAdmin();
   if (supabase) {
+    const { data: existing, error: fetchErr } = await supabase
+      .from("distributions")
+      .select("id, owner_wallet")
+      .eq("id", id)
+      .maybeSingle();
+    if (fetchErr) throw new Error(fetchErr.message);
+    if (!existing) return { status: "not_found" };
+    if (String(existing.owner_wallet) !== owner) {
+      return { status: "forbidden" };
+    }
+
     const updatePayload: Record<string, unknown> = {};
     if (patch.status !== undefined) updatePayload.status = patch.status;
     if (patch.txHash !== undefined) updatePayload.tx_hash = patch.txHash;
@@ -430,19 +498,26 @@ export async function updateDistributionStatus(
       .from("distributions")
       .update(updatePayload)
       .eq("id", id)
+      .eq("owner_wallet", owner)
       .select("*, distribution_recipients(*)")
       .maybeSingle();
 
     if (error) throw new Error(error.message);
     return data
-      ? mapSupabaseDistribution(data as Record<string, unknown>)
-      : null;
+      ? {
+          status: "ok",
+          distribution: mapSupabaseDistribution(
+            data as Record<string, unknown>
+          ),
+        }
+      : { status: "not_found" };
   }
 
   const store = await readLocalStore();
   const idx = store.distributions.findIndex((d) => d.id === id);
-  if (idx === -1) return null;
+  if (idx === -1) return { status: "not_found" };
   const current = store.distributions[idx];
+  if (current.ownerWallet !== owner) return { status: "forbidden" };
   const updated: DistributionRecord = {
     ...current,
     status: patch.status ?? current.status,
@@ -459,21 +534,21 @@ export async function updateDistributionStatus(
   };
   store.distributions[idx] = updated;
   await writeLocalStore(store);
-  return updated;
+  return { status: "ok", distribution: updated };
 }
 
 export async function listDistributions(
-  ownerWallet?: string | null
+  ownerWallet: string
 ): Promise<DistributionRecord[]> {
+  const owner = assertOwnerWallet(ownerWallet);
   const supabase = getSupabaseAdmin();
   if (supabase) {
-    let query = supabase
+    const { data, error } = await supabase
       .from("distributions")
       .select("*, distribution_recipients(*)")
+      .eq("owner_wallet", owner)
       .order("created_at", { ascending: false })
       .limit(100);
-    if (ownerWallet) query = query.eq("owner_wallet", ownerWallet);
-    const { data, error } = await query;
     if (error) throw new Error(error.message);
     return (data || []).map((row) =>
       mapSupabaseDistribution(row as Record<string, unknown>)
@@ -481,9 +556,7 @@ export async function listDistributions(
   }
 
   const store = await readLocalStore();
-  return ownerWallet
-    ? store.distributions.filter((d) => d.ownerWallet === ownerWallet)
-    : store.distributions;
+  return store.distributions.filter((d) => d.ownerWallet === owner);
 }
 
 export async function recordTransaction(input: {
@@ -511,6 +584,11 @@ export async function recordTransaction(input: {
       .eq("tx_hash", input.txHash)
       .maybeSingle();
     if (existing) {
+      if (String(existing.owner_wallet) !== input.ownerWallet) {
+        throw new OwnershipError(
+          "Forbidden: transaction hash belongs to another wallet."
+        );
+      }
       const { data: updated, error: updErr } = await supabase
         .from("transactions")
         .update({
@@ -520,6 +598,7 @@ export async function recordTransaction(input: {
           verified_at: input.verifiedAt ?? existing.verified_at,
         })
         .eq("id", existing.id)
+        .eq("owner_wallet", input.ownerWallet)
         .select()
         .single();
       if (updErr) throw new Error(updErr.message);
@@ -559,6 +638,14 @@ export async function recordTransaction(input: {
       t.txHash === input.txHash ||
       (input.idempotencyKey && t.idempotencyKey === input.idempotencyKey)
   );
+  if (
+    existingIdx >= 0 &&
+    store.transactions[existingIdx].ownerWallet !== input.ownerWallet
+  ) {
+    throw new OwnershipError(
+      "Forbidden: transaction record belongs to another wallet."
+    );
+  }
   const dist =
     input.distributionId &&
     store.distributions.find((d) => d.id === input.distributionId);
@@ -593,17 +680,17 @@ export async function recordTransaction(input: {
 }
 
 export async function listTransactions(
-  ownerWallet?: string | null
+  ownerWallet: string
 ): Promise<TransactionRecord[]> {
+  const owner = assertOwnerWallet(ownerWallet);
   const supabase = getSupabaseAdmin();
   if (supabase) {
-    let query = supabase
+    const { data, error } = await supabase
       .from("transactions")
       .select("*, distributions(title)")
+      .eq("owner_wallet", owner)
       .order("created_at", { ascending: false })
       .limit(100);
-    if (ownerWallet) query = query.eq("owner_wallet", ownerWallet);
-    const { data, error } = await query;
     if (error) throw new Error(error.message);
     return (data || []).map((row) => {
       const distObj = row.distributions as { title?: string } | null;
@@ -615,9 +702,7 @@ export async function listTransactions(
   }
 
   const store = await readLocalStore();
-  const list = ownerWallet
-    ? store.transactions.filter((t) => t.ownerWallet === ownerWallet)
-    : store.transactions;
+  const list = store.transactions.filter((t) => t.ownerWallet === owner);
   return list.map((t) => {
     if (t.distributionTitle || !t.distributionId) return t;
     const dist = store.distributions.find((d) => d.id === t.distributionId);
@@ -653,6 +738,12 @@ export async function upsertEscrowBatchRecord(input: {
       .eq("batch_id", input.batchId)
       .maybeSingle();
 
+    if (existing && String(existing.owner_wallet) !== input.ownerWallet) {
+      throw new OwnershipError(
+        "Forbidden: escrow batch record belongs to another wallet."
+      );
+    }
+
     const payload = {
       distribution_id: input.distributionId ?? existing?.distribution_id ?? null,
       contract_id: input.contractId,
@@ -686,6 +777,11 @@ export async function upsertEscrowBatchRecord(input: {
     (b) => b.contractId === input.contractId && b.batchId === input.batchId
   );
   const existing = idx >= 0 ? store.escrowBatches[idx] : undefined;
+  if (existing && existing.ownerWallet !== input.ownerWallet) {
+    throw new OwnershipError(
+      "Forbidden: escrow batch record belongs to another wallet."
+    );
+  }
 
   const record: EscrowBatchRecord = {
     id: existing?.id || crypto.randomUUID(),
@@ -718,34 +814,33 @@ export async function upsertEscrowBatchRecord(input: {
 }
 
 export async function listEscrowBatches(
-  ownerWallet?: string | null
+  ownerWallet: string
 ): Promise<EscrowBatchRecord[]> {
+  const owner = assertOwnerWallet(ownerWallet);
   const supabase = getSupabaseAdmin();
   if (supabase) {
-    let query = supabase
+    const { data, error } = await supabase
       .from("escrow_batches")
       .select("*")
+      .eq("owner_wallet", owner)
       .order("created_at", { ascending: false })
       .limit(100);
-    if (ownerWallet) query = query.eq("owner_wallet", ownerWallet);
-    const { data, error } = await query;
     if (error) throw new Error(error.message);
     return (data || []).map((r) => mapSupabaseEscrow(r as Record<string, unknown>));
   }
 
   const store = await readLocalStore();
-  return ownerWallet
-    ? store.escrowBatches.filter((b) => b.ownerWallet === ownerWallet)
-    : store.escrowBatches;
+  return store.escrowBatches.filter((b) => b.ownerWallet === owner);
 }
 
 export async function getDashboardSnapshot(
-  ownerWallet?: string | null
+  ownerWallet: string
 ): Promise<DashboardSnapshot> {
+  const owner = assertOwnerWallet(ownerWallet);
   const [distributions, transactions, escrowBatches] = await Promise.all([
-    listDistributions(ownerWallet),
-    listTransactions(ownerWallet),
-    listEscrowBatches(ownerWallet),
+    listDistributions(owner),
+    listTransactions(owner),
+    listEscrowBatches(owner),
   ]);
 
   let distributedUsdcStroops = 0n;

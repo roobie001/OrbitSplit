@@ -44,7 +44,8 @@ interface HealthStatus {
 }
 
 export function DashboardView() {
-  const { address, connected, balances, connect } = useWallet();
+  const { address, connected, authenticated, authenticating, balances, connect, authenticate } =
+    useWallet();
   const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -55,21 +56,29 @@ export function DashboardView() {
     setLoading(true);
     setError(null);
     try {
-      const qs = address ? `?wallet=${encodeURIComponent(address)}` : "";
-      const [distRes, healthRes] = await Promise.all([
-        fetch(`/api/distributions${qs}`, { cache: "no-store" }),
-        fetch("/api/health", { cache: "no-store" }),
-      ]);
+      const healthRes = await fetch("/api/health", { cache: "no-store" });
+      if (healthRes.ok) {
+        setHealth((await healthRes.json()) as HealthStatus);
+      }
 
+      if (!authenticated || !address) {
+        setSnapshot(null);
+        return;
+      }
+
+      const distRes = await fetch(
+        `/api/distributions?wallet=${encodeURIComponent(address)}`,
+        { cache: "no-store" }
+      );
+      if (distRes.status === 401 || distRes.status === 403) {
+        setSnapshot(null);
+        return;
+      }
       if (!distRes.ok) {
         throw new Error("Failed to load dashboard metrics.");
       }
       const distData = (await distRes.json()) as DashboardSnapshot;
       setSnapshot(distData);
-
-      if (healthRes.ok) {
-        setHealth((await healthRes.json()) as HealthStatus);
-      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to load dashboard."
@@ -77,40 +86,56 @@ export function DashboardView() {
     } finally {
       setLoading(false);
     }
-  }, [address]);
+  }, [address, authenticated]);
 
   useEffect(() => {
     let active = true;
-    const qs = address ? `?wallet=${encodeURIComponent(address)}` : "";
-    Promise.all([
-      fetch(`/api/distributions${qs}`, { cache: "no-store" }),
-      fetch("/api/health", { cache: "no-store" }),
-    ])
-      .then(async ([distRes, healthRes]) => {
+    const run = async () => {
+      setLoading(true);
+      try {
+        const healthRes = await fetch("/api/health", { cache: "no-store" });
+        if (active && healthRes.ok) {
+          setHealth((await healthRes.json()) as HealthStatus);
+        }
+        if (!authenticated || !address) {
+          if (active) {
+            setSnapshot(null);
+            setError(null);
+          }
+          return;
+        }
+        const distRes = await fetch(
+          `/api/distributions?wallet=${encodeURIComponent(address)}`,
+          { cache: "no-store" }
+        );
         if (!active) return;
+        if (distRes.status === 401 || distRes.status === 403) {
+          setSnapshot(null);
+          setError(null);
+          return;
+        }
         if (!distRes.ok) {
           throw new Error("Failed to load dashboard metrics.");
         }
         const distData = (await distRes.json()) as DashboardSnapshot;
-        setSnapshot(distData);
-        if (healthRes.ok) {
-          setHealth((await healthRes.json()) as HealthStatus);
+        if (active) {
+          setSnapshot(distData);
+          setError(null);
         }
-        setError(null);
-      })
-      .catch((err: unknown) => {
+      } catch (err) {
         if (!active) return;
         setError(
           err instanceof Error ? err.message : "Unable to load dashboard."
         );
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+    void run();
     return () => {
       active = false;
     };
-  }, [address]);
+  }, [address, authenticated]);
 
   const hasDistributedBefore = Boolean(snapshot && snapshot.distributionCount > 0);
   const showGettingStarted = !checklistDismissed && (!connected || !hasDistributedBefore);
@@ -133,6 +158,16 @@ export function DashboardView() {
           </p>
         </div>
         <div className="flex items-center gap-2.5">
+          {connected && !authenticated && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void authenticate()}
+              disabled={authenticating}
+            >
+              {authenticating ? "Verifying..." : "Verify Session"}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -152,6 +187,23 @@ export function DashboardView() {
           </Link>
         </div>
       </div>
+
+      {connected && !authenticated && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-slate-700 sm:flex-row sm:items-center sm:justify-between">
+          <span>
+            Wallet connected. Sign the zero-fee verification challenge in Varial
+            to unlock your private dashboard metrics and distribution history.
+          </span>
+          <Button
+            size="sm"
+            onClick={() => void authenticate()}
+            disabled={authenticating}
+            className="shrink-0"
+          >
+            {authenticating ? "Verifying..." : "Verify Wallet Session"}
+          </Button>
+        </div>
+      )}
 
       {/* First-Time User Quick-Start Checklist */}
       {showGettingStarted && (

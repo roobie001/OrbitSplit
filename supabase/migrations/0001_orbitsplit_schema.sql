@@ -170,43 +170,60 @@ alter table public.distribution_recipients enable row level security;
 alter table public.transactions enable row level security;
 alter table public.escrow_batches enable row level security;
 
--- Helper expression: extracts wallet_address claim from Supabase JWT or custom header fallback
+-- Helper expression: extracts wallet_address strictly from a signed Supabase JWT claim.
+-- Never trust unsigned request headers such as x-wallet-address.
 create or replace function public.request_wallet()
 returns text as $$
-  select coalesce(
-    nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'wallet_address', ''),
-    nullif(current_setting('request.headers', true)::jsonb ->> 'x-wallet-address', '')
-  );
+  select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'wallet_address', '');
 $$ language sql stable;
 
--- RLS Policies (scoped by owner_wallet; service_role bypasses RLS in Next.js server route handlers)
+-- RLS Policies (scoped by owner_wallet; Next.js routes authenticate wallet ownership via
+-- cryptographic Stellar challenge signatures + HttpOnly session cookies before using service_role)
+drop policy if exists "profiles_owner_select" on public.profiles;
 create policy "profiles_owner_select" on public.profiles
   for select using (wallet_address = public.request_wallet());
+drop policy if exists "profiles_owner_insert" on public.profiles;
 create policy "profiles_owner_insert" on public.profiles
   for insert with check (wallet_address = public.request_wallet());
+drop policy if exists "profiles_owner_update" on public.profiles;
 create policy "profiles_owner_update" on public.profiles
-  for update using (wallet_address = public.request_wallet());
+  for update using (wallet_address = public.request_wallet())
+  with check (wallet_address = public.request_wallet());
 
+drop policy if exists "recipients_owner_all" on public.recipients;
 create policy "recipients_owner_all" on public.recipients
   for all using (owner_wallet = public.request_wallet())
   with check (owner_wallet = public.request_wallet());
 
+drop policy if exists "distributions_owner_all" on public.distributions;
 create policy "distributions_owner_all" on public.distributions
   for all using (owner_wallet = public.request_wallet())
   with check (owner_wallet = public.request_wallet());
 
+drop policy if exists "distribution_recipients_owner_or_recipient_select" on public.distribution_recipients;
 create policy "distribution_recipients_owner_or_recipient_select" on public.distribution_recipients
   for select using (
     owner_wallet = public.request_wallet()
     or recipient_address = public.request_wallet()
   );
-create policy "distribution_recipients_owner_modify" on public.distribution_recipients
+drop policy if exists "distribution_recipients_owner_modify" on public.distribution_recipients;
+drop policy if exists "distribution_recipients_owner_insert" on public.distribution_recipients;
+create policy "distribution_recipients_owner_insert" on public.distribution_recipients
   for insert with check (owner_wallet = public.request_wallet());
+drop policy if exists "distribution_recipients_owner_update" on public.distribution_recipients;
+create policy "distribution_recipients_owner_update" on public.distribution_recipients
+  for update using (owner_wallet = public.request_wallet())
+  with check (owner_wallet = public.request_wallet());
+drop policy if exists "distribution_recipients_owner_delete" on public.distribution_recipients;
+create policy "distribution_recipients_owner_delete" on public.distribution_recipients
+  for delete using (owner_wallet = public.request_wallet());
 
+drop policy if exists "transactions_owner_all" on public.transactions;
 create policy "transactions_owner_all" on public.transactions
   for all using (owner_wallet = public.request_wallet())
   with check (owner_wallet = public.request_wallet());
 
+drop policy if exists "escrow_batches_owner_select" on public.escrow_batches;
 create policy "escrow_batches_owner_select" on public.escrow_batches
   for select using (
     owner_wallet = public.request_wallet()
@@ -216,7 +233,14 @@ create policy "escrow_batches_owner_select" on public.escrow_batches
         and dr.recipient_address = public.request_wallet()
     )
   );
-create policy "escrow_batches_owner_modify" on public.escrow_batches
+drop policy if exists "escrow_batches_owner_modify" on public.escrow_batches;
+drop policy if exists "escrow_batches_owner_insert" on public.escrow_batches;
+create policy "escrow_batches_owner_insert" on public.escrow_batches
   for insert with check (owner_wallet = public.request_wallet());
+drop policy if exists "escrow_batches_owner_update" on public.escrow_batches;
 create policy "escrow_batches_owner_update" on public.escrow_batches
-  for update using (owner_wallet = public.request_wallet());
+  for update using (owner_wallet = public.request_wallet())
+  with check (owner_wallet = public.request_wallet());
+drop policy if exists "escrow_batches_owner_delete" on public.escrow_batches;
+create policy "escrow_batches_owner_delete" on public.escrow_batches
+  for delete using (owner_wallet = public.request_wallet());

@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  OwnershipError,
+  requireAuthenticatedWallet,
+} from "@/lib/auth/session";
 import { updateDistributionStatus } from "@/lib/db/repository";
 
 const PatchDistributionSchema = z.object({
@@ -32,6 +36,9 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireAuthenticatedWallet(request);
+    if (!auth.ok) return auth.response;
+
     const { id } = await context.params;
     const body = await request.json();
     const parsed = PatchDistributionSchema.safeParse(body);
@@ -42,16 +49,32 @@ export async function PATCH(
       );
     }
 
-    const updated = await updateDistributionStatus(id, parsed.data);
-    if (!updated) {
+    const result = await updateDistributionStatus(
+      id,
+      auth.wallet,
+      parsed.data
+    );
+    if (result.status === "not_found") {
       return NextResponse.json(
         { error: "Distribution not found." },
         { status: 404 }
       );
     }
+    if (result.status === "forbidden") {
+      return NextResponse.json(
+        { error: "Forbidden: distribution belongs to another wallet." },
+        { status: 403 }
+      );
+    }
 
-    return NextResponse.json({ distribution: updated });
+    return NextResponse.json({ distribution: result.distribution });
   } catch (err) {
+    if (err instanceof OwnershipError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusCode }
+      );
+    }
     return NextResponse.json(
       {
         error:

@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isValidStellarPublicKey } from "@/lib/allocation/engine";
 import {
+  OwnershipError,
+  requireAuthenticatedWallet,
+} from "@/lib/auth/session";
+import {
   createDistributionRecord,
   getDashboardSnapshot,
 } from "@/lib/db/repository";
@@ -44,10 +48,19 @@ const CreateDistributionSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const wallet = request.nextUrl.searchParams.get("wallet");
-    const snapshot = await getDashboardSnapshot(wallet);
+    const requestedWallet = request.nextUrl.searchParams.get("wallet");
+    const auth = await requireAuthenticatedWallet(request, requestedWallet);
+    if (!auth.ok) return auth.response;
+
+    const snapshot = await getDashboardSnapshot(auth.wallet);
     return NextResponse.json(snapshot);
   } catch (err) {
+    if (err instanceof OwnershipError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusCode }
+      );
+    }
     return NextResponse.json(
       {
         error:
@@ -71,14 +84,27 @@ export async function POST(request: Request) {
       );
     }
 
+    const auth = await requireAuthenticatedWallet(
+      request,
+      parsed.data.ownerWallet
+    );
+    if (!auth.ok) return auth.response;
+
     const distribution = await createDistributionRecord({
       ...parsed.data,
+      ownerWallet: auth.wallet,
       assetIssuer:
         parsed.data.assetCode === "USDC" ? STELLAR_CONFIG.usdcIssuer : null,
     });
 
     return NextResponse.json({ distribution }, { status: 201 });
   } catch (err) {
+    if (err instanceof OwnershipError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusCode }
+      );
+    }
     return NextResponse.json(
       {
         error:

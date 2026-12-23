@@ -17,7 +17,14 @@ import type { SavedRecipientRecord } from "@/lib/db/types";
 import { shortenAddress } from "@/lib/utils";
 
 export function RecipientsView() {
-  const { connected, address, connect } = useWallet();
+  const {
+    connected,
+    authenticated,
+    authenticating,
+    address,
+    connect,
+    authenticate,
+  } = useWallet();
   const [recipients, setRecipients] = useState<SavedRecipientRecord[]>([]);
   const [name, setName] = useState("");
   const [walletAddress, setWalletAddress] = useState("");
@@ -26,32 +33,54 @@ export function RecipientsView() {
   const [error, setError] = useState<string | null>(null);
 
   const loadRecipients = useCallback(async () => {
-    const qs = address ? `?wallet=${encodeURIComponent(address)}` : "";
-    const res = await fetch(`/api/recipients${qs}`, { cache: "no-store" });
+    if (!authenticated || !address) {
+      setRecipients([]);
+      return;
+    }
+    const res = await fetch(
+      `/api/recipients?wallet=${encodeURIComponent(address)}`,
+      { cache: "no-store" }
+    );
     if (res.ok) {
       const data = (await res.json()) as {
         recipients: SavedRecipientRecord[];
       };
       setRecipients(data.recipients || []);
+    } else {
+      setRecipients([]);
     }
-  }, [address]);
+  }, [address, authenticated]);
 
   useEffect(() => {
     let active = true;
-    const qs = address ? `?wallet=${encodeURIComponent(address)}` : "";
-    fetch(`/api/recipients${qs}`, { cache: "no-store" })
-      .then(async (res) => {
-        if (!active || !res.ok) return;
+    const load = async () => {
+      if (!authenticated || !address) {
+        if (active) setRecipients([]);
+        return;
+      }
+      try {
+        const res = await fetch(
+          `/api/recipients?wallet=${encodeURIComponent(address)}`,
+          { cache: "no-store" }
+        );
+        if (!active) return;
+        if (!res.ok) {
+          setRecipients([]);
+          return;
+        }
         const data = (await res.json()) as {
           recipients: SavedRecipientRecord[];
         };
         if (active) setRecipients(data.recipients || []);
-      })
-      .catch(() => {});
+      } catch {
+        // non-fatal
+      }
+    };
+    void load();
     return () => {
       active = false;
     };
-  }, [address]);
+  }, [address, authenticated]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,6 +167,20 @@ export function RecipientsView() {
                 <Button onClick={() => void connect()} className="w-full">
                   <Wallet className="h-4 w-4" />
                   Connect Varial
+                </Button>
+              </div>
+            ) : !authenticated ? (
+              <div className="space-y-3 text-xs text-slate-600">
+                <p>
+                  Sign the zero-fee Stellar verification challenge in Varial to
+                  unlock your private Address Book.
+                </p>
+                <Button
+                  onClick={() => void authenticate()}
+                  disabled={authenticating}
+                  className="w-full"
+                >
+                  {authenticating ? "Verifying..." : "Verify Wallet Session"}
                 </Button>
               </div>
             ) : (
